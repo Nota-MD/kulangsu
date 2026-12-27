@@ -56,11 +56,11 @@ body.typora-export { padding-left: 30px; padding-right: 30px; }
 #write .cm-string, #write .cm-string-2 { color: #a11; } #write .cm-comment { color: #a50; } #write .cm-def { color: #00f; }
 #write .cm-variable { color: #05a; } #write .cm-variable-2 { color: #05a; } #write .cm-property { color: #05a; }
 #write .cm-type { color: #085; } #write .cm-builtin { color: #30a; } #write .cm-tag { color: #170; } #write .cm-attribute { color: #00c; }
-#write .ne-math-host { display: inline-block; max-width: 100%; vertical-align: middle; }
+#write .ne-math-host { display: inline-block; max-width: 100%; vertical-align: baseline; }
 #write .ne-math-host[data-display="true"] { display: block; width: 100%; text-align: center; }
 #write .ne-math-host mjx-container { display: inline-block; max-width: 100%; margin: 0 !important; }
 #write .ne-math-host mjx-container[display="true"] { display: block; }
-#write .ne-math-host svg { display: inline-block; max-width: 100%; height: auto; vertical-align: middle; }
+#write .ne-math-host svg { display: inline-block; max-width: 100%; height: auto; vertical-align: baseline; }
 #write .ne-diagram-host { display: block; width: 100%; overflow-x: auto; padding: 6px 0; }
 #write .ne-diagram-host svg { display: block; max-width: 100%; height: auto; margin: 0 auto; }
 #write .ne-html-host { display: inline; } #write .ne-html-host[data-html-block="true"] { display: block; }

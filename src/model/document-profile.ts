@@ -25,6 +25,7 @@ export interface KulangsuEditorProfile {
   githubAlerts?: boolean;
   diagrams?: boolean;
   autolink?: boolean;
+  tagfilter?: boolean;
   latexDelimiters?: boolean;
   codeBlockMath?: boolean;
   legacyInlineMath?: boolean;
@@ -44,6 +45,7 @@ export interface KulangsuEditorProfile {
   strictMode?: boolean;
   mathNumbering?: KulangsuMathNumbering;
   mathLineBreaks?: boolean;
+  knuthPlass?: boolean;
 }
 
 export type KulangsuExportPreset =
@@ -303,12 +305,14 @@ function parseEditorProfile(map: FrontMatterMap): KulangsuEditorProfile {
     ["github-alerts", "githubAlerts"],
     ["diagrams", "diagrams"],
     ["autolink", "autolink"],
+    ["tagfilter", "tagfilter"],
     ["latex-delimiters", "latexDelimiters"],
     ["code-block-math", "codeBlockMath"],
     ["legacy-inline-math", "legacyInlineMath"],
     ["inline-math-compatible", "legacyInlineMath"],
     ["code-language-picker", "codeLanguagePicker"],
     ["first-line-indent", "firstLineIndent"],
+    ["knuth-plass", "knuthPlass"],
   ] as const) {
     const parsed = parseBool(pick(map, prefixedKeys(name)));
     if (parsed !== undefined) editor[field] = parsed;

@@ -357,7 +357,8 @@ const sequenceCache = new Map<string, string>();
 const sequenceHosts = new Map<HTMLElement, string>();
 const pending = new WeakMap<HTMLElement, number>();
 const shadowStyle = `:host { display: block; width: 100%; overflow-x: auto; padding: 6px 0; }
-svg { display: block; max-width: 100%; height: auto; margin: 0 auto; }`;
+svg { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+:host(.ne-in-text-selection) svg { background: var(--select-text-bg-color, #b5d6fc); }`;
 export const SEQUENCE_RENDER_DELAY_MS = 200;
 
 function paint(host: HTMLElement, source: string): void {

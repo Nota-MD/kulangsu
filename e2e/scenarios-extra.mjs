@@ -214,7 +214,10 @@ scenario("tab in code inserts a real tab without leaving the editor", async (pag
   const active = await page.evaluate(
     `document.activeElement?.className ?? document.activeElement?.nodeName ?? ""`,
   );
-  assert.equal(String(active).includes("ne-editor"), true);
+  assert.equal(
+    String(active).includes("ne-editor") || String(active).includes("cm-content"),
+    true,
+  );
 });
 
 scenario("copy writes markdown source and cut removes selection", async (page) => {

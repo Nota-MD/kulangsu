@@ -254,6 +254,21 @@ function codeSegments(code: string, lang: string): FlatSegment[] {
   return code ? [{ text: code, stack: [] }] : [];
 }
 
+export interface HighlightSegment {
+  text: string;
+  className: string;
+}
+
+export function highlightCodeSegments(
+  code: string,
+  lang: string,
+): HighlightSegment[] {
+  return codeSegments(code, lang).map((segment) => ({
+    text: segment.text,
+    className: segment.stack.join(" ").trim(),
+  }));
+}
+
 export function highlightCodeLines(
   doc: Document,
   code: string,

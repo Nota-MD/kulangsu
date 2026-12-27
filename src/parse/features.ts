@@ -1,5 +1,6 @@
 export interface MarkdownFeatures {
   autolink: boolean;
+  tagfilter: boolean;
   inlineMath: boolean;
   subscript: boolean;
   superscript: boolean;
@@ -13,6 +14,7 @@ export interface MarkdownFeatures {
 
 const DEFAULT_FEATURES: MarkdownFeatures = {
   autolink: true,
+  tagfilter: false,
   inlineMath: true,
   subscript: true,
   superscript: true,

@@ -35,6 +35,7 @@ export interface EditorSettingsOptions {
   githubAlerts?: boolean;
   diagrams?: boolean;
   autolink?: boolean;
+  tagfilter?: boolean;
   latexDelimiters?: boolean;
   codeBlockMath?: boolean;
   legacyInlineMath?: boolean;
@@ -54,6 +55,7 @@ export interface EditorSettingsOptions {
   mathNumbering?: MathNumbering;
   mathLineBreaks?: boolean;
   mathOutput?: MathOutput;
+  knuthPlass?: boolean;
 }
 
 export class EditorSettings {
@@ -74,6 +76,7 @@ export class EditorSettings {
   githubAlerts: boolean;
   diagrams: boolean;
   autolink: boolean;
+  tagfilter: boolean;
   latexDelimiters: boolean;
   codeBlockMath: boolean;
   legacyInlineMath: boolean;
@@ -86,6 +89,7 @@ export class EditorSettings {
   focusScope: "paragraph" | "sentence";
   private lastCodeLanguage: string;
   mathOutput: MathOutput;
+  knuthPlass: boolean;
   focusMode: boolean;
   typewriterMode: boolean;
   spellcheck: boolean;
@@ -117,6 +121,7 @@ export class EditorSettings {
     this.githubAlerts = true;
     this.diagrams = true;
     this.autolink = true;
+    this.tagfilter = false;
     this.latexDelimiters = true;
     this.codeBlockMath = true;
     this.legacyInlineMath = false;
@@ -129,6 +134,7 @@ export class EditorSettings {
     this.focusScope = "paragraph";
     this.lastCodeLanguage = "";
     this.mathOutput = "svg";
+    this.knuthPlass = true;
     this.focusMode = false;
     this.typewriterMode = false;
     this.spellcheck = false;
@@ -239,6 +245,7 @@ export class EditorSettings {
     if (options.githubAlerts !== undefined) this.githubAlerts = options.githubAlerts;
     if (options.diagrams !== undefined) this.diagrams = options.diagrams;
     if (options.autolink !== undefined) this.autolink = options.autolink;
+    if (options.tagfilter !== undefined) this.tagfilter = options.tagfilter;
     if (options.latexDelimiters !== undefined) {
       this.latexDelimiters = options.latexDelimiters;
     }
@@ -266,6 +273,7 @@ export class EditorSettings {
     });
     setMarkdownFeatures({
       autolink: this.autolink,
+      tagfilter: this.tagfilter,
       inlineMath: this.inlineMath,
       subscript: this.subscript,
       superscript: this.superscript,
@@ -289,6 +297,7 @@ export class EditorSettings {
       this.strictMode = options.strictMode;
       setStrictMode(this.strictMode);
     }
+    if (options.knuthPlass !== undefined) this.knuthPlass = options.knuthPlass;
     if (options.mathNumbering !== undefined) setMathNumbering(options.mathNumbering);
     if (options.mathLineBreaks !== undefined) setMathLineBreaks(options.mathLineBreaks);
     if (options.mathOutput !== undefined) {
@@ -311,12 +320,12 @@ const PROFILE_KEYS: Array<keyof EditorSettingsOptions> = [
   "smartDashes", "smartDoubleQuoteStyle", "smartSingleQuoteStyle", "smartDashStyle",
   "smartPunctuationMode", "autoCorrect", "autoPair", "htmlTagAutocomplete",
   "inlineMath", "subscript",
-  "superscript", "highlight", "githubAlerts", "diagrams", "autolink",
+  "superscript", "highlight", "githubAlerts", "diagrams", "autolink", "tagfilter",
   "latexDelimiters", "codeBlockMath", "legacyInlineMath", "codeLanguagePicker",
   "autoCodeLanguage", "firstLineIndent", "headingStyle", "bulletMark",
   "orderedMark", "focusScope", "focusMode", "mathOutput", "typewriterMode", "spellcheck",
   "preserveLineBreaks", "preserveWhitespace", "strictMode",
-  "mathNumbering", "mathLineBreaks",
+  "mathNumbering", "mathLineBreaks", "knuthPlass",
 ];
 
 export function resolveEditorSettings(

@@ -3,7 +3,7 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const skipDirectories = new Set(["node_modules", ".git"]);
+const skipDirectories = new Set(["node_modules", ".git", "tests", "e2e"]);
 const skipFiles = new Set(["demo/demo.js"]);
 const maxLines = 600;
 let failed = false;

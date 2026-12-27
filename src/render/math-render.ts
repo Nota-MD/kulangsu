@@ -207,12 +207,13 @@ export function renderMath(source: string, display: boolean): MathRenderResult {
 }
 
 const shadowStyle = `
-:host { display: inline-block; max-width: 100%; vertical-align: middle; }
+:host { display: inline-block; max-width: 100%; vertical-align: baseline; }
 :host([data-display="true"]) { display: block; width: 100%; text-align: center; }
 mjx-container { display: inline-block; max-width: 100%; margin: 0 !important; }
 mjx-container[display="true"] { display: block; }
-mjx-container svg { display: inline-block; max-width: 100%; height: auto; vertical-align: middle; }
-math { display: inline-block; max-width: 100%; vertical-align: middle; }
+mjx-container svg { display: inline-block; max-width: 100%; height: auto; vertical-align: baseline; background: transparent; }
+:host([data-display="true"].ne-in-text-selection) mjx-container svg, :host([data-display="true"].ne-in-text-selection) math { background: var(--select-text-bg-color, #b5d6fc); }
+math { display: inline-block; max-width: 100%; vertical-align: baseline; }
 :host([data-display="true"]) math { display: block; }
 [data-mml-node="merror"] { fill: #c62828; }
 `;
@@ -228,6 +229,7 @@ function paintMathHost(host: HTMLElement, source: string, display: boolean): voi
   shadow.innerHTML = `<style>${shadowStyle}</style>${result.html}`;
   if (result.error) host.setAttribute("data-math-error", "true");
   else host.removeAttribute("data-math-error");
+  host.dispatchEvent(new CustomEvent("ne-math-rendered", { bubbles: true, composed: true }));
 }
 
 function refreshHosts(): void {

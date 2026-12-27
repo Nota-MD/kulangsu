@@ -41,7 +41,7 @@ function renderRow(
       }
       if (span.end > span.start) {
         const tokens = lexInline(source, span.start, span.end, definitions);
-        const inlineOptions: InlineRenderOptions = { expanded };
+        const inlineOptions: InlineRenderOptions = { expanded, tableCell: true };
         if (rootUrl) inlineOptions.rootUrl = rootUrl;
         if (imageRoots?.length) inlineOptions.imageRoots = imageRoots;
         if (imageContext?.imageDocumentDir) inlineOptions.imageDocumentDir = imageContext.imageDocumentDir;

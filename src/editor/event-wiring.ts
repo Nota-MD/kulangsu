@@ -5,7 +5,7 @@ export interface EditorEventHandlers {
   copy(event: ClipboardEvent): void;
   cut(event: ClipboardEvent): void;
   paste(event: ClipboardEvent): void;
-  compositionStart(): void;
+  compositionStart(event: CompositionEvent): void;
   compositionUpdate(event: CompositionEvent): void;
   compositionEnd(event: CompositionEvent): void;
   selectionChange(): void;
@@ -30,7 +30,8 @@ export function bindEditorEvents(
   const onCopy = (event: Event) => handlers.copy(event as ClipboardEvent);
   const onCut = (event: Event) => handlers.cut(event as ClipboardEvent);
   const onPaste = (event: Event) => handlers.paste(event as ClipboardEvent);
-  const onCompositionStart = () => handlers.compositionStart();
+  const onCompositionStart = (event: Event) =>
+    handlers.compositionStart(event as CompositionEvent);
   const onCompositionUpdate = (event: Event) =>
     handlers.compositionUpdate(event as CompositionEvent);
   const onCompositionEnd = (event: Event) =>

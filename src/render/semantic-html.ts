@@ -97,10 +97,19 @@ export function unwrapShadowHosts(root: ParentNode): void {
     }
   }
 }
+function codeLineText(line: HTMLElement): string {
+  let text = "";
+  for (const node of Array.from(line.childNodes)) {
+    if (node instanceof Element && node.classList.contains("ne-meta")) continue;
+    text += node.textContent ?? "";
+  }
+  return text;
+}
+
 function codeTextFromFence(fence: HTMLElement): string {
-  const lines = Array.from(fence.querySelectorAll(".CodeMirror-line"));
+  const lines = Array.from(fence.querySelectorAll<HTMLElement>(".CodeMirror-line"));
   if (lines.length > 0) {
-    return lines.map((line) => line.textContent ?? "").join("\n");
+    return lines.map((line) => codeLineText(line)).join("\n");
   }
   return fence.textContent ?? "";
 }
@@ -114,8 +123,8 @@ function convertCodeFences(root: ParentNode): void {
   const document = root.ownerDocument ?? window.document;
   for (const mirror of Array.from(root.querySelectorAll<HTMLElement>(".CodeMirror"))) {
     if (mirror.closest(".md-fences")) continue;
-    const code = Array.from(mirror.querySelectorAll(".CodeMirror-line"))
-      .map((line) => line.textContent ?? "")
+    const code = Array.from(mirror.querySelectorAll<HTMLElement>(".CodeMirror-line"))
+      .map((line) => codeLineText(line))
       .join("\n");
     const pre = document.createElement("pre");
     const codeEl = document.createElement("code");
@@ -257,8 +266,9 @@ function cleanClipboardTree(root: HTMLElement, doc: DocumentModel): void {
   unwrapShadowHosts(root);
   convertCodeFences(root);
   for (const element of Array.from(root.querySelectorAll(
-    ".ne-meta, .ne-image-actions, .code-tooltip, .ne-table-toolbar, " +
-    ".ne-table-delimiter, .ne-table-button, .ne-image-button, .CodeMirror-gutters",
+    ".ne-meta, .ne-image-actions, .code-tooltip, .md-rawblock-tooltip, " +
+    ".ne-table-toolbar, .ne-table-delimiter, .ne-table-button, " +
+    ".ne-image-button, .CodeMirror-gutters",
   ))) {
     element.remove();
   }
@@ -273,6 +283,7 @@ function cleanClipboardTree(root: HTMLElement, doc: DocumentModel): void {
     row.replaceWith(...Array.from(row.childNodes));
   }
   literalizeGlyphs(root);
+  flattenNestedStrong(root);
   simplifyClassesAndAttributes(root);
   void doc;
 }
@@ -355,6 +366,16 @@ function unwrapSimpleTokens(root: HTMLElement): void {
     ".ne-token.ne-entity, .ne-token.ne-emoji, .ne-token.ne-escape",
   ))) {
     token.replaceWith(document.createTextNode(token.textContent ?? ""));
+  }
+}
+
+function flattenNestedStrong(root: HTMLElement): void {
+  const nested = Array.from(root.querySelectorAll<HTMLElement>(
+    ".ne-token.ne-strong > .ne-content > .ne-token.ne-strong",
+  ));
+  for (const element of nested.reverse()) {
+    if (!element.isConnected) continue;
+    element.replaceWith(...Array.from(element.childNodes));
   }
 }
 
@@ -505,6 +526,7 @@ export function transformExportDom(
     ));
   }
   unwrapSimpleTokens(root);
+  flattenNestedStrong(root);
   const definitions = Array.from(
     root.querySelectorAll<HTMLElement>(".ne-block.ne-footnote-def, dl.md-footnote-definition"),
   );

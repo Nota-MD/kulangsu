@@ -25,7 +25,8 @@ import {
   selectWordCommand,
 } from "./selection-commands.ts";
 import { commitFenceHeader } from "./fence-commands.ts";
-import { codeBlockSelection, indentCodeLines } from "./code-commands.ts";
+import { indentCodeLines } from "./code-commands.ts";
+import { applySelectAll } from "./select-all.ts";
 import { fenceHeaderParts } from "../model/markers.ts";
 import {
   smartPunctuationOutcome, type SmartDashStyle, type SmartQuoteStyle,
@@ -110,18 +111,8 @@ export function handleKeyDown(
       return;
     }
     const selection = host.currentSelection() ?? host.lastSelection();
-    if (selection && lower === "a") {
-      const current = host.doc().blocks.find((item) => item.id === selection.blockId);
-      if (current?.type === "code") {
-        const target = codeBlockSelection(current.id, current.source, current.attrs);
-        if (target) {
-          event.preventDefault();
-          host.setLastSelection(target);
-          host.renderSelection(target);
-          host.applySelection(target);
-          return;
-        }
-      }
+    if (lower === "a" && !event.shiftKey) {
+      if (applySelectAll(host, event)) return;
     }
     if (selection) {
       const block = host.doc().blocks.find((item) => item.id === selection.blockId);

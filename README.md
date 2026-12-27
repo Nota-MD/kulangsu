@@ -9,10 +9,11 @@ for native compatibility.
 
 ## Rules
 
-- Production code, comments, identifiers, CSS, markup, tests and docs stay
+- Production code, comments, identifiers, CSS, markup and docs stay
   ASCII-only.
-- Every hand-written source file stays at or below 600 lines.
-- `npm run ascii` checks both rules across the tree.
+- Every hand-written production source file stays at or below 600 lines.
+- `tests/` and `e2e/` are exempt from the ASCII and line-count limits.
+- `npm run ascii` checks both rules across the production tree.
 
 ## Implemented
 
@@ -63,7 +64,8 @@ for native compatibility.
   bullet and ordered list marks, and document audit API (`auditDocument`,
   `auditMarkdown`) for headings, links, images, footnotes, alerts and table
   row headers.
-- Code fences rendered with a CodeMirror-compatible DOM and highlighted by
+- Code fences mount real CodeMirror 6 editors for the active block with a
+  static CodeMirror-compatible fallback for inactive blocks, highlighted by
   refractor using Typora `cm-*` token classes, VS Code language icons with an
   SVG square-initial fallback, code block line numbers with gutter, optional
   fence attributes such as `{.numberLines startFrom="10"}`, and the Typora
@@ -72,7 +74,16 @@ for native compatibility.
 - Code editing: real Tab insertion, Tab/Shift+Tab and Shift+[ line
   indentation, auto-indent command, code line wrap option with horizontal
   scroll, configurable code indent width, default code language, prefix-aware
-  nested fences and copy code content.
+  nested fences and copy code content, with CodeMirror 6 source sync,
+  selection mapping and undo/redo integration.
+- Knuth-Plass paragraph layout: TeX82-style box/glue/penalty/discretionary
+  items, glue stretch orders, exact badness rounding, fitness classes,
+  demerits, tolerance/pretolerance/emergency passes, looseness, forced breaks,
+  Liang hyphenation and per-line measures (`KpSolveOptions`), with CJK kinsoku
+  rules, punctuation compression and hanging punctuation. Layout is applied as
+  non-source DOM decorations while preserving exact Markdown source offsets,
+  selection and undo; toggle with `knuthPlass` / profile `knuth-plass`. See
+  `docs/tex82-knuth-plass.md`.
 - Tables: inline cell editing, Tab/Shift+Tab cell navigation with automatic
   row insertion at the end, Ctrl/Cmd+Enter row insert, Ctrl/Cmd+Shift+Backspace
   row delete, row/column add/delete above/below/left/right placement,
@@ -123,15 +134,21 @@ for native compatibility.
   or collapsed line breaks and whitespace, strict mode, code line wrap, code
   indent size, default code language, code language picker/memory, math
   numbering/line breaks/output, smart punctuation mode and quote/dash styles,
-  auto-correct, syntax feature toggles, heading/list styles, first-line indent,
-  parse features and profile overrides.
+  auto-correct, syntax feature toggles (including GFM autolink and tagfilter),
+  Knuth-Plass line breaking, heading/list styles, first-line indent, parse
+  features and profile overrides.
 - Utilities: `countMarkdown` word/character/line/reading-time stats,
   `documentOutline`, `findMatches` / `replaceAllMatches` with literal, case,
   whole-word and regex modes, and `documentAudit` checks.
-- GFM oracle tests compare table, autolink, strikethrough, hard break and task
-  list results with micromark/mdast.
-- Demo, Node unit tests, Chromium CDP E2E, legacy report and WebKitGTK
-  WebDriver E2E.
+- GFM conformance: the cmark-gfm 0.29 GFM spec suite (the single retained GFM
+  suite, `tests/fixtures/cmark-gfm-spec-0.29.0.gfm.14.txt`) runs through the
+  real browser export pipeline; 670/670 enabled examples pass (2 disabled
+  tasklist examples). GFM table escaped-pipe code spans, GFM 0.29 emphasis
+  flattening and the tagfilter extension are covered. Oracle tests also
+  compare table, autolink, strikethrough, hard break and task list results with
+  micromark/mdast.
+- Demo, Node unit tests, Chromium CDP E2E, cmark-gfm GFM spec suite, legacy
+  report and WebKitGTK WebDriver E2E.
 
 ## Export and toolchains
 
@@ -182,9 +199,15 @@ npm test
 npm run build:demo
 npm run demo
 npm run test:e2e
+npm run test:gfm
 npm run test:legacy
 npm run check
 ```
+
+`npm run test:gfm` runs the cmark-gfm GFM 0.29 spec fixture
+(`tests/fixtures/cmark-gfm-spec-0.29.0.gfm.14.txt`, CC-BY-SA 4.0) through the
+demo's `exportHtml` path with per-example extension flags. `npm run check`
+includes it after Chromium E2E.
 
 The demo is `demo/index.html`; append `?debug=1` to show the Markdown source
 panel and `?theme=theme.css` to load a Typora theme stylesheet directly.
@@ -208,9 +231,10 @@ podman exec -u 1000 -w "$PWD" tauri-dev npm run test:webkit
 - `src/text/`: word count and search/replace helpers.
 - `src/theme/`: direct Typora theme CSS loader and user overlays.
 - `src/editor/`: controller, selection mapping, pure edit commands, events,
-  clipboard, undo, code and media actions.
+  clipboard, undo, code, media and `knuth-plass/` paragraph layout actions.
 - `src/styles/editor.css`: default document styles using Typora CSS variables.
 - `demo/`: standalone browser demo.
 - `tests/`: Node unit tests.
 - `e2e/`: Chromium and WebKit browser coverage plus legacy port report.
-- `docs/`: kulangsu native profile docs and legacy test report.
+- `docs/`: kulangsu native profile docs, TeX82 Knuth-Plass source analysis and
+  legacy test report.

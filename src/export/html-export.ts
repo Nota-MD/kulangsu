@@ -153,7 +153,7 @@ function flattenHost(host: HTMLElement, root: HTMLElement): void {
   host.replaceChildren(fragment);
   if (host.classList.contains("ne-math-host")) {
     host.style.display = host.getAttribute("data-display") === "true" ? "block" : "inline-block";
-    host.style.verticalAlign = "middle";
+    host.style.verticalAlign = "baseline";
   } else if (host.classList.contains("ne-diagram-host")) {
     host.style.display = "block";
   } else {

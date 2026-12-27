@@ -5,6 +5,8 @@ import { gfm } from "micromark-extension-gfm";
 import { gfmFromMarkdown } from "mdast-util-gfm";
 import { parseDocument } from "../src/parse/block-parser.ts";
 import { lexInline } from "../src/parse/inline-lexer.ts";
+import { documentProfileFromMarkdown } from "../src/model/document-profile.ts";
+import { filterRawHtmlTags } from "../src/render/export-raw.ts";
 
 function tree(source: string): any {
   return fromMarkdown(source, {
@@ -116,4 +118,31 @@ test("gfm task list checked states match mdast", () => {
     .filter((block) => block.type === "listItem")
     .map((block) => Boolean(block.attrs.checked));
   assert.deepEqual(actual, expected);
+});
+
+test("gfm tagfilter escapes disallowed raw HTML tags", () => {
+  assert.equal(
+    filterRawHtmlTags("<strong> <title> <style> <em>"),
+    "<strong> &lt;title> &lt;style> <em>",
+  );
+  assert.equal(
+    filterRawHtmlTags("<blockquote>\n  <xmp> x <XMP> y\n</blockquote>"),
+    "<blockquote>\n  &lt;xmp> x &lt;XMP> y\n</blockquote>",
+  );
+  assert.equal(
+    filterRawHtmlTags("<script>x</script><textarea>y</textarea><iframe>"),
+    "&lt;script>x&lt;/script>&lt;textarea>y&lt;/textarea>&lt;iframe>",
+  );
+  assert.equal(
+    filterRawHtmlTags("<span title=\"x\">ok</span><strong>keep</strong>"),
+    "<span title=\"x\">ok</span><strong>keep</strong>",
+  );
+  const profile = documentProfileFromMarkdown([
+    "---",
+    "kulangsu-tagfilter: true",
+    "---",
+    "",
+    "body",
+  ].join("\n"));
+  assert.equal(profile.editor.tagfilter, true);
 });

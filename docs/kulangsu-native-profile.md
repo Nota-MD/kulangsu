@@ -42,6 +42,7 @@ kulangsu:
     preserve-line-breaks: true
     preserve-whitespace: true
     focus-mode: false
+    knuth-plass: true
     typewriter-mode: false
     spellcheck: true
   export:
@@ -113,6 +114,7 @@ Each key can be placed under `kulangsu.editor.<key>`, `kulangsu.<key>`, or as
 | `bullet-mark` | `-`, `*`, `+` | New list bullet marker |
 | `ordered-mark` | `.`, `)` | New ordered list marker |
 | `focus-scope` | `paragraph`, `sentence` | Focus mode dim scope |
+| `knuth-plass` | boolean | Knuth-Plass paragraph line breaking (default on) |
 | `focus-mode` | boolean | Fade non-focused blocks |
 | `typewriter-mode` | boolean | Keep caret near viewport center |
 | `spellcheck` | boolean | Enable native editing host spellcheck |

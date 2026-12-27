@@ -8,6 +8,8 @@ import { replaceDocumentRange, selectedSourceText } from "./range-commands.ts";
 import { lexInline } from "../parse/inline-lexer.ts";
 import { renderInline } from "../render/inline-render.ts";
 import { clipboardHtmlFromElement } from "../render/semantic-html.ts";
+import { prepareClipboardBlocks } from "../render/clipboard-blocks.ts";
+import { fenceContentRange } from "./code-commands.ts";
 import {
   htmlOnlyImages, imageFilesFromTransfer, insertHtmlOnlyImages,
   insertImageFiles, insertUriImages,
@@ -152,8 +154,14 @@ function selectedHtml(root: HTMLElement, doc: DocumentModel): string {
     const element = root.querySelector<HTMLElement>(
       `.ne-block[data-block-id="${sourceRange.anchor.blockId}"]`,
     );
-    if (block && element && from === 0 && to === block.source.length) {
+    const codeRange = block?.type === "code"
+      ? fenceContentRange(block.source, block.attrs) : null;
+    const fullBlock = block && element && from === 0 && to === block.source.length;
+    const fullCode = block && element && codeRange &&
+      from <= codeRange.start && to >= codeRange.end;
+    if (block && element && (fullBlock || fullCode)) {
       container.append(element.cloneNode(true));
+      prepareClipboardBlocks(container, doc);
       return clipboardHtmlFromElement(container, doc);
     }
   }
@@ -170,6 +178,7 @@ function selectedHtml(root: HTMLElement, doc: DocumentModel): string {
     wrapper.append(fragment);
     expanded.replaceWith(...Array.from(wrapper.childNodes));
   }
+  prepareClipboardBlocks(container, doc);
   return clipboardHtmlFromElement(container, doc);
 }
 

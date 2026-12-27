@@ -203,6 +203,7 @@ const baseStyle = `
 #write.ne-shadow-html { max-width: none; margin: 0; padding: 0; display: inline; }
 :host([data-html-block="true"]) #write.ne-shadow-html { display: block; }
 #write .ne-raw-html-source { margin: 0; padding: 0; white-space: pre-wrap; font-family: var(--monospace, monospace); }
+:host(.ne-in-text-selection) #write.ne-shadow-html { background: var(--select-text-bg-color, #b5d6fc); }
 `;
 
 function resolveMediaUrls(root: Element, options?: HtmlHostMediaOptions): void {

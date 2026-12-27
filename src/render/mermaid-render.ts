@@ -8,6 +8,7 @@ const cacheLimit = 120;
 const shadowStyle = `
 :host { display: block; width: 100%; overflow-x: auto; padding: 6px 0; }
 svg { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+:host(.ne-in-text-selection) svg { background: var(--select-text-bg-color, #b5d6fc); }
 .ne-mermaid-error { margin: 0; color: #c62828; font: 13px/1.5 monospace; white-space: pre-wrap; }
 .ne-mermaid-loading { color: #6b7280; font: 13px/1.5 system-ui, sans-serif; }
 `;

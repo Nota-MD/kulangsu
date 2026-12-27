@@ -321,7 +321,13 @@ scenario("language pill input shows completions below it", async (page) => {
     const active = document.activeElement;
     return active ? active.id + "." + active.className : "";
   })()`);
-  assert.equal(exited.includes("write"), true);
+  assert.equal(
+    exited.includes("write") ||
+      await page.evaluate(
+        `Boolean(document.querySelector("#write")?.contains(document.activeElement))`,
+      ),
+    true,
+  );
   current = await page.invariant("language completion exit");
   assert.equal(
     current.markdown,

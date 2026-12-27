@@ -30,6 +30,7 @@ export interface InlineRenderOptions {
   imageLoadStore?: ImageLoadStore;
   imageResolver?: EditorHost["resolveImageUrl"];
   imageBlockId?: string;
+  tableCell?: boolean;
 }
 
 function span(
@@ -158,7 +159,24 @@ function renderCode(
   outer.className = `ne-token ne-code md-inline-code${expanded ? " ne-expanded" : ""}`;
   setAttrs(outer, tokenAttrs(token));
   outer.append(span(doc, "ne-meta ne-marker", source.slice(token.start, contentStart)));
-  outer.append(span(doc, "ne-content", inner));
+  const content = span(doc, "ne-content");
+  if (options.tableCell && inner.includes("\\|")) {
+    let cursor = 0;
+    while (cursor < inner.length) {
+      const pipe = inner.indexOf("\\|", cursor);
+      if (pipe < 0) {
+        content.append(doc.createTextNode(inner.slice(cursor)));
+        break;
+      }
+      if (pipe > cursor) content.append(doc.createTextNode(inner.slice(cursor, pipe)));
+      content.append(span(doc, "ne-meta ne-table-pipe-escape", "\\"));
+      content.append(doc.createTextNode("|"));
+      cursor = pipe + 2;
+    }
+  } else {
+    content.textContent = inner;
+  }
+  outer.append(content);
   outer.append(span(doc, "ne-meta ne-marker", source.slice(contentEnd, token.end)));
   return outer;
 }
