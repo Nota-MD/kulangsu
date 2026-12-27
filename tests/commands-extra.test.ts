@@ -311,7 +311,7 @@ test("Pandoc preprocessing converts alerts, toc, math fences and inline markup",
   assert.equal(plain.args.includes("--toc"), false);
 });
 
-test("Kulangsu profile passes Pandoc options into the toolchain", async () => {
+test("kulangsu profile passes Pandoc options into the toolchain", async () => {
   const markdown = [
     "---",
     "kulangsu:",

@@ -256,13 +256,13 @@
   },
   {
     "name": "front matter yaml",
-    "markdown": "---\ntitle: Nota\ntags: [a, b]\n---\n\n# Body",
-    "expected": "---\ntitle: Nota\ntags: [a, b]\n---\n\n# Body"
+    "markdown": "---\ntitle: kulangsu\ntags: [a, b]\n---\n\n# Body",
+    "expected": "---\ntitle: kulangsu\ntags: [a, b]\n---\n\n# Body"
   },
   {
     "name": "front matter toml",
-    "markdown": "+++\ntitle = \"Nota\"\n+++\n\n# Body",
-    "expected": "+++\ntitle = \"Nota\"\n+++\n\n# Body"
+    "markdown": "+++\ntitle = \"kulangsu\"\n+++\n\n# Body",
+    "expected": "+++\ntitle = \"kulangsu\"\n+++\n\n# Body"
   },
   {
     "name": "alert note",

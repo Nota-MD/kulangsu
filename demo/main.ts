@@ -77,7 +77,7 @@ if (debug && showDebug) debug.hidden = false;
 const editor = createEditor({
   root,
   initialMarkdown: [
-    "# Kulangsu Editor",
+    "# kulangsu Editor",
     "",
     "Type **Markdown** directly. Select *formatted* text to reveal its source.",
     "",

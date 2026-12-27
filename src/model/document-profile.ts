@@ -123,7 +123,7 @@ export interface KulangsuDocumentProfile {
   variables: Record<string, string>;
   editor: KulangsuEditorProfile;
   exportSettings: KulangsuExportProfile;
-  usesKulangsu: boolean;
+  useskulangsu: boolean;
 }
 
 function pick(map: FrontMatterMap, keys: string[]): string | undefined {
@@ -533,7 +533,7 @@ export function documentProfileFromBlocks(
   blocks: BlockNode[],
 ): KulangsuDocumentProfile {
   const map = parseFrontMatter(blocks);
-  const usesKulangsu = Object.keys(map).some(
+  const useskulangsu = Object.keys(map).some(
     (key) => key.startsWith("kulangsu.") || key.startsWith("kulangsu-"),
   );
   const rootUrl =
@@ -557,7 +557,7 @@ export function documentProfileFromBlocks(
     variables,
     editor: parseEditorProfile(map),
     exportSettings: parseExportProfile(map),
-    usesKulangsu,
+    useskulangsu,
   };
 }
 

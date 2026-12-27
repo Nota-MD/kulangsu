@@ -21,7 +21,7 @@ async function reset(page) {
   await tick(25);
 }
 
-scenario("Kulangsu document profile configures image roots, editor options and precedence", async (page) => {
+scenario("kulangsu document profile configures image roots, editor options and precedence", async (page) => {
   await reset(page);
   const markdown = [
     "---",
@@ -113,7 +113,7 @@ scenario("Kulangsu document profile configures image roots, editor options and p
   assert.equal(current.markdown, `${open}It${apostrophe}s${close}`);
 });
 
-scenario("HTML export supports Kulangsu profile, YAML templates and rendered diagrams", async (page) => {
+scenario("HTML export supports kulangsu profile, YAML templates and rendered diagrams", async (page) => {
   await reset(page);
   const markdown = [
     "---",

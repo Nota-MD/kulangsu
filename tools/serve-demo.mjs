@@ -35,5 +35,5 @@ const server = createServer(async (request, response) => {
 });
 
 server.listen(port, "127.0.0.1", () => {
-  console.log(`Kulangsu Editor demo: http://127.0.0.1:${port}/demo/index.html`);
+  console.log(`kulangsu Editor demo: http://127.0.0.1:${port}/demo/index.html`);
 });

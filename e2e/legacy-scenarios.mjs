@@ -135,7 +135,7 @@ scenario("markdown semantics: footnotes render references and definitions", asyn
 });
 
 scenario("markdown semantics: front matter stays structured", async (page) => {
-  const source = "---\ntitle: Kulangsu\ntags: [a, b]\n---\n\n# Body";
+  const source = "---\ntitle: kulangsu\ntags: [a, b]\n---\n\n# Body";
   await page.setMarkdown(source);
   const current = await page.invariant("legacy front matter");
   assert.equal(current.markdown, source);

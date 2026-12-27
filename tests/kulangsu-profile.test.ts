@@ -57,9 +57,9 @@ test("nested front matter flattening preserves keys and block scalars", () => {
   assert.equal(vars["kulangsu.version"], "3");
 });
 
-test("Kulangsu document profile resolves precedence, roots, variables and export", () => {
+test("kulangsu document profile resolves precedence, roots, variables and export", () => {
   const profile = documentProfileFromMarkdown(sample);
-  assert.equal(profile.usesKulangsu, true);
+  assert.equal(profile.useskulangsu, true);
   assert.equal(profile.version, "3");
   assert.equal(profile.title, "Native Title");
   assert.equal(profile.rootUrl, "https://nested.example.test/base");
@@ -106,7 +106,7 @@ test("resolveImageSrc uses longest prefix mapping then root-url fallback", () =>
   );
 });
 
-test("flat Kulangsu shorthand works without nested block", () => {
+test("flat kulangsu shorthand works without nested block", () => {
   const markdown = [
     "---",
     "typora-root-url: /legacy",
@@ -129,10 +129,10 @@ test("flat Kulangsu shorthand works without nested block", () => {
   );
 });
 
-test("legacy front matter still resolves when no Kulangsu profile exists", () => {
+test("legacy front matter still resolves when no kulangsu profile exists", () => {
   const markdown = "---\ntypora-root-url: /legacy\n---\n\n![x](/a.png)";
   const profile = documentProfileFromMarkdown(markdown);
-  assert.equal(profile.usesKulangsu, false);
+  assert.equal(profile.useskulangsu, false);
   assert.equal(profile.rootUrl, "/legacy");
   assert.equal(resolveImageSrc("/a.png", profile.rootUrl), "file:///legacy/a.png");
 });

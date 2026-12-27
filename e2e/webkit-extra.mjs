@@ -133,7 +133,7 @@ export function createExtraScenarios(api) {
       assert.deepEqual(result.outline, ["title"]);
       assert.equal(result.words, 6);
     }],
-    ["Kulangsu profile, strict lists and smart export in webkit", async () => {
+    ["kulangsu profile, strict lists and smart export in webkit", async () => {
       const markdown = [
         "---",
         "kulangsu:",

@@ -103,7 +103,7 @@ for native compatibility.
   multiple image root prefixes, source edit/remove/syntax conversion, zoom to
   HTML `<img style="zoom:...">`, image map references, single-image paragraph
   centering, and raw HTML resize/zoom support.
-- Kulangsu document profile: structured `kulangsu:` front matter and `kulangsu-*` flat
+- kulangsu document profile: structured `kulangsu:` front matter and `kulangsu-*` flat
   shorthand with precedence over Typora compatibility keys; supports
   `kulangsu-root-url`, nested root URL, multiple image root prefixes,
   document-level editor options, safe meta variable substitution and export
@@ -112,7 +112,7 @@ for native compatibility.
   `track` with playback attributes, embedded frames and PDF embeds.
 - HTML export pipeline: Typora-compatible export DOM
   (`content.typora-export-content > div#write`) with base CSS plus theme CSS,
-  YAML/Kulangsu export templates, append-head/append-body hooks for VLOOK-style
+  YAML/kulangsu export templates, append-head/append-body hooks for VLOOK-style
   meta and plugin snippets, meta variable substitution, outline, task checkbox
   inputs, direct `figure.md-table-fig.table-figure.md-table` tables, alert
   `.md-alert-text` headers, footnote anchors and `.footnotes-area` with
@@ -150,7 +150,7 @@ for native compatibility.
   `exportLatexPdf`, `exportTypstPdf` with a compiler adapter, prefix-aware
   nested blocks and tables, alert custom titles and Typst math conversion.
 - Unified dispatcher: `exportMarkdownDocument(markdown, format, options)` and
-  `exportByDocumentProfile(markdown, options)`, merging Kulangsu profile Pandoc
+  `exportByDocumentProfile(markdown, options)`, merging kulangsu profile Pandoc
   settings with explicit options.
 - Utilities: `countMarkdown`, `findMatches`, `replaceAllMatches`,
   `documentOutline`, `auditDocument`, `auditMarkdown`,
@@ -200,7 +200,7 @@ podman exec -u 1000 -w "$PWD" tauri-dev npm run test:webkit
 
 ## Layout
 
-- `src/model/`: block model, markers, document helpers and Kulangsu profile.
+- `src/model/`: block model, markers, document helpers and kulangsu profile.
 - `src/parse/`: block parser, front matter parser and inline lexer.
 - `src/render/`: inline/block DOM rendering, code highlighting, root URL
   resolution and derived MathJax/Mermaid/sequence/flow/HTML/TOC shadow hosts.
@@ -213,4 +213,4 @@ podman exec -u 1000 -w "$PWD" tauri-dev npm run test:webkit
 - `demo/`: standalone browser demo.
 - `tests/`: Node unit tests.
 - `e2e/`: Chromium and WebKit browser coverage plus legacy port report.
-- `docs/`: Kulangsu native profile docs and legacy test report.
+- `docs/`: kulangsu native profile docs and legacy test report.

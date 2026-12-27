@@ -84,7 +84,7 @@ async function main() {
     if (process.env.E2E_SCREENSHOT) {
       await page.setMarkdown(
         [
-          "# Kulangsu",
+          "# kulangsu",
           "",
           "Plain **bold** and *italic* with `code`.",
           "",

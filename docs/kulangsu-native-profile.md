@@ -1,10 +1,10 @@
-# Kulangsu Document Profile
+# kulangsu Document Profile
 
-Kulangsu keeps Typora 1.x compatibility keys working, and adds a small,
+kulangsu keeps Typora 1.x compatibility keys working, and adds a small,
 self-contained document profile so a Markdown file can carry its own asset
 mapping, editor behavior and export settings.
 
-All keys are optional. A file without Kulangsu keys behaves like Typora 1.x.
+All keys are optional. A file without kulangsu keys behaves like Typora 1.x.
 
 ## Precedence
 
@@ -176,5 +176,5 @@ actions (`upload`, `move`, `copy`, `rename`, `delete`) are implemented through
 Pandoc keys accept `kulangsu.export.pandoc.<key>`, `kulangsu.pandoc.<key>`,
 `kulangsu-export-pandoc-<key>` and `kulangsu-pandoc-<key>` flat shorthand.
 
-Future Kulangsu-specific features reserve `kulangsu.ext.*` and `kulangsu.version` for
+Future kulangsu-specific features reserve `kulangsu.ext.*` and `kulangsu.version` for
 schema evolution without changing core Markdown syntax.

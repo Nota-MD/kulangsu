@@ -6,7 +6,7 @@ const scenario = (name, run) => scenarios.push({ name, run });
 
 scenario("enter on a multiline list item moves the next line into a new item", async (page) => {
   const markdown = [
-    "Kulangsu Browser Preview",
+    "kulangsu Browser Preview",
     "",
     "This is the local browser preview.",
     "",
