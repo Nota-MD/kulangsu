@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kulangsu Editor</title>
+    <link rel="stylesheet" href="../src/styles/editor.css" />
+    <style>
+      .ne-debug {
+        position: fixed;
+        right: 12px;
+        bottom: 12px;
+        max-width: 42vw;
+        max-height: 32vh;
+        overflow: auto;
+        padding: 8px;
+        border: 1px solid #ddd;
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.92);
+        color: #333;
+        font: 12px/1.4 monospace;
+        white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="editor"></div>
+    <pre id="debug" class="ne-debug" hidden></pre>
+    <script type="module" src="./demo.js"></script>
+  </body>
+</html>
