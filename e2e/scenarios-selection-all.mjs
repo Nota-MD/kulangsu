@@ -17,7 +17,7 @@ async function waitForShadow(page, hostSelector, childSelector, timeout = 8000) 
   return false;
 }
 
-scenario("code tooltip and language suggestions are transparent with outer frame", async (page) => {
+scenario("code tooltip stays transparent and language suggestions use raised opaque menu", async (page) => {
   const markdown = "```ts\nconst x = 1;\n```\n\nafter";
   await page.setMarkdown(markdown);
   await page.setSelection(0, markdown.indexOf("x"));
@@ -57,13 +57,18 @@ scenario("code tooltip and language suggestions are transparent with outer frame
       shown: box?.classList.contains("ty-show") ?? false,
       background: style.backgroundColor,
       shadow: style.boxShadow,
+      border: style.borderTopWidth,
+      zIndex: style.zIndex,
+      opacity: style.opacity,
       items: Array.from(box.querySelectorAll("li")).map((item) => item.textContent),
     };
   })()`);
   assert.equal(menu.shown, true);
-  assert.equal(menu.background, "rgba(0, 0, 0, 0)");
-  assert.ok(menu.shadow.includes("rgba(15, 15, 15, 0.03) 0px 0px 0px 1px"));
-  assert.ok(menu.shadow.includes("rgba(15, 15, 15, 0.04) 0px 3px 6px"));
+  assert.match(menu.background, /^rgb\(/);
+  assert.equal(menu.border, "1px");
+  assert.ok(Number(menu.zIndex) >= 1000);
+  assert.equal(menu.opacity, "1");
+  assert.ok(menu.shadow.includes("rgba(0, 0, 0, 0.18) 0px 6px 20px"));
   assert.deepEqual(menu.items, ["jade", "java", "javascript"]);
 });
 
@@ -167,9 +172,9 @@ scenario("ctrl+a spans rendered math, mermaid, html and table", async (page) => 
     const blocks = window.__kulangsu.editor.getDocument().blocks;
     const inlineToken = document.querySelector(".ne-inlineMath");
     const inlineHost = inlineToken?.querySelector(".ne-math-host");
-    const inlineSvg = inlineHost?.shadowRoot?.querySelector("svg");
     const paragraph = inlineToken?.closest("p");
     const codeToken = paragraph?.querySelector(".ne-token.ne-code");
+    const boldToken = paragraph?.querySelector(".ne-token.ne-strong");
     let lineLeft = Infinity;
     let lineRight = -Infinity;
     if (paragraph) {
@@ -216,13 +221,15 @@ scenario("ctrl+a spans rendered math, mermaid, html and table", async (page) => 
       last: blocks[blocks.length - 1].id,
       text: selection ? selection.toString() : "",
       selectedHosts: document.querySelectorAll(".ne-in-text-selection").length,
-      mathHighlight: Boolean(
-        document.querySelector(".ne-inlineMath .ne-math-host.ne-in-text-selection"),
-      ),
+      inlineExpanded: inlineToken?.classList.contains("ne-expanded") ?? false,
+      inlineHost: Boolean(inlineHost),
+      inlineSource: inlineToken?.querySelector(".ne-content.ne-math-source")?.textContent ?? "",
+      inlineText: inlineToken?.textContent ?? "",
+      boldExpanded: boldToken?.classList.contains("ne-expanded") ?? false,
+      codeExpanded: codeToken?.classList.contains("ne-expanded") ?? false,
       paragraphLayered: Boolean(paragraph?.classList.contains("ne-selection-layered")),
       inlineBg: inlineToken ? getComputedStyle(inlineToken).backgroundColor : "",
       codeBg: codeToken ? getComputedStyle(codeToken).backgroundColor : "",
-      inlineSvgBg: inlineSvg ? getComputedStyle(inlineSvg).backgroundColor : "",
       layerCount: document.querySelectorAll(".ne-selection-layer").length,
       bandHeights: bands.map((rect) => +rect.height.toFixed(2)),
       bandColors: Array.from(document.querySelectorAll(".ne-selection-band"))
@@ -244,12 +251,16 @@ scenario("ctrl+a spans rendered math, mermaid, html and table", async (page) => 
   assert.equal(selected.collapsed, false);
   assert.equal(selected.from, selected.first);
   assert.equal(selected.to, selected.last);
-  assert.ok(selected.selectedHosts >= 4, "shadow hosts highlighted");
-  assert.equal(selected.mathHighlight, true);
+  assert.ok(selected.selectedHosts >= 3, "shadow hosts highlighted");
+  assert.equal(selected.inlineExpanded, true);
+  assert.equal(selected.inlineHost, false);
+  assert.equal(selected.inlineSource, "E = mc^2");
+  assert.equal(selected.inlineText, "$E = mc^2$");
+  assert.equal(selected.boldExpanded, true);
+  assert.equal(selected.codeExpanded, true);
   assert.equal(selected.paragraphLayered, true);
   assert.equal(selected.inlineBg, "rgba(0, 0, 0, 0)");
   assert.equal(selected.codeBg, "rgba(0, 0, 0, 0)");
-  assert.equal(selected.inlineSvgBg, "rgba(0, 0, 0, 0)");
   assert.equal(selected.layerCount, 1);
   assert.ok(selected.bandHeights.length >= 4, "line bands rendered");
   assert.ok(
@@ -267,7 +278,8 @@ scenario("ctrl+a spans rendered math, mermaid, html and table", async (page) => 
   assert.equal(selected.blockMathBg, "rgb(181, 214, 252)");
   assert.equal(selected.mermaidBg, "rgb(181, 214, 252)");
   assert.equal(selected.htmlBg, "rgb(181, 214, 252)");
-  assert.ok(selected.text.includes("Intro with bold"));
+  assert.ok(selected.text.includes("Intro with **bold**"));
+  assert.ok(selected.text.includes("$E = mc^2$"));
   assert.ok(selected.text.includes("Alpha"));
   assert.ok(selected.text.includes("End paragraph."));
 

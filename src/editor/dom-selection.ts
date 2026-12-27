@@ -157,11 +157,11 @@ export function setDomSelection(
   const anchorPoint = pointAtSourceOffset(block, anchor);
   const headPoint = pointAtSourceOffset(block, head);
   try {
-    const range = doc.createRange();
-    range.setStart(anchorPoint.node, anchorPoint.offset);
-    range.setEnd(headPoint.node, headPoint.offset);
     selection.removeAllRanges();
-    selection.addRange(range);
+    selection.collapse(anchorPoint.node, anchorPoint.offset);
+    if (anchor !== head) {
+      selection.extend(headPoint.node, headPoint.offset);
+    }
     return true;
   } catch {
     return false;

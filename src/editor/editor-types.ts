@@ -5,6 +5,7 @@ import type { EditorSettingsOptions } from "./editor-settings.ts";
 import type { HtmlExportOptions } from "../export/html-export.ts";
 import type { WordCountStats } from "../text/word-count.ts";
 import type { ImageMenuRequest } from "./image-menu.ts";
+import type { ReviewMode } from "./review.ts";
 
 export interface EditorOptions extends EditorSettingsOptions {
   root: HTMLElement;
@@ -24,6 +25,10 @@ export interface EditorOptions extends EditorSettingsOptions {
 export interface EditorHandle {
   getMarkdown(): string;
   setMarkdown(markdown: string): void;
+  replaceDocument(markdown: string): boolean;
+  showReview(proposedMarkdown: string, mode?: ReviewMode): void;
+  setReviewMode(mode: ReviewMode): void;
+  closeReview(): void;
   setShowLineNumbers(enabled: boolean): void;
   setCodeLineWrap(enabled: boolean): void;
   setCodeIndentSize(size: number): void;

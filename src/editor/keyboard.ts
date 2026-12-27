@@ -54,7 +54,7 @@ export interface KeyboardHost {
   lastSelection(): SourceSelection | null;
   currentSelection(): SourceSelection | null;
   setLastSelection(selection: SourceSelection): void;
-  renderSelection(selection: SourceSelection | null): void;
+  renderSelection(selection: SourceSelection | null, expandAll?: boolean): void;
   applySelection(selection: SourceSelection): void;
   applyOutcome(outcome: CommandOutcome): void;
   recordInput(): void;

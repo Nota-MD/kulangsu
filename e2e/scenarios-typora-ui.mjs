@@ -443,6 +443,64 @@ scenario("fenced math blocks edit and preview their inner source only", async (p
   assert.equal(resting.literalFence, false);
 });
 
+scenario("active fenced math preview refreshes while typing", async (page) => {
+  await reset(page);
+  await page.setMarkdown("```math\n\n```");
+  await page.setSelection(0, 8);
+  await tick(220);
+  await page.typeText("\\LaTeX");
+  await tick(280);
+  const first = await page.evaluate(`(() => {
+    const block = document.querySelector(".ne-block.ne-code");
+    const host = block.querySelector(".md-fences-math-panel .ne-edit-preview-host");
+    return {
+      source: host?.getAttribute("data-math-source") ?? "",
+      svg: Boolean(host?.shadowRoot?.querySelector("svg")),
+      editor: Boolean(block.querySelector(".CodeMirror-focused")),
+    };
+  })()`);
+  assert.equal(first.source, "\\LaTeX");
+  assert.equal(first.svg, true);
+  assert.equal(first.editor, true);
+
+  await page.typeText("x^2");
+  await tick(280);
+  const second = await page.evaluate(`(() => {
+    const host = document.querySelector(".md-fences-math-panel .ne-edit-preview-host");
+    return {
+      source: host?.getAttribute("data-math-source") ?? "",
+      svg: Boolean(host?.shadowRoot?.querySelector("svg")),
+      markdown: window.__kulangsu.editor.getMarkdown(),
+    };
+  })()`);
+  assert.equal(second.source, "\\LaTeXx^2");
+  assert.equal(second.svg, true);
+  assert.equal(second.markdown, "```math\n\\LaTeXx^2\n```");
+});
+
+scenario("fenced math error messages stay readable", async (page) => {
+  await reset(page);
+  await page.setMarkdown("```math\n\\LaTeX\\text\n```");
+  await page.setSelection(0, 8);
+  await tick(320);
+  const error = await page.evaluate(`(() => {
+    const host = document.querySelector(".md-fences-math-panel .ne-edit-preview-host");
+    const rect = host?.shadowRoot?.querySelector('g[data-mml-node="merror"] > rect[data-background]');
+    const text = host?.shadowRoot?.querySelector('g[data-mml-node="merror"] text');
+    return {
+      error: host?.getAttribute("data-math-error") ?? "",
+      message: host?.shadowRoot?.textContent?.includes("Missing argument for") ?? false,
+      rectFill: rect ? getComputedStyle(rect).fill : "",
+      textFill: text ? getComputedStyle(text).fill : "",
+    };
+  })()`);
+  assert.equal(error.error, "true");
+  assert.equal(error.message, true);
+  assert.notEqual(error.rectFill, error.textFill);
+  assert.notEqual(error.rectFill, "rgb(198, 40, 40)");
+  assert.equal(error.textFill, "rgb(198, 40, 40)");
+});
+
 scenario("diagram blocks show numbered source, preview box and empty state while editing", async (page) => {
   await reset(page);
   const markdown = "```mermaid\ngraph TD; A-->B\n```";

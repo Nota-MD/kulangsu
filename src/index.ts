@@ -1,5 +1,6 @@
 export { createEditor } from "./editor/editor.ts";
 export type { EditorHandle, EditorOptions } from "./editor/editor.ts";
+export type { ReviewMode } from "./editor/review.ts";
 export { parseDocument, parseBlockSource } from "./parse/block-parser.ts";
 export { lexInline } from "./parse/inline-lexer.ts";
 export {

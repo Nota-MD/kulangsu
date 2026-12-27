@@ -154,6 +154,92 @@ function resolveWithHost(
   }
 }
 
+function appendMarkdownImagePreview(
+  doc: Document,
+  outer: HTMLElement,
+  token: InlineToken,
+  options: InlineRenderOptions,
+): void {
+  const rawSrc = token.attrs.src ?? "";
+  const resolved = resolveForToken(rawSrc, options);
+  const hostUrl = resolveWithHost(rawSrc, token, resolved, options);
+  const initialUrl = typeof hostUrl === "string" && hostUrl
+    ? hostUrl : resolved.loadUrl;
+  const image = doc.createElement("img");
+  image.className = "ne-image-preview";
+  image.setAttribute("src", initialUrl);
+  image.setAttribute("data-image-src", initialUrl);
+  image.setAttribute("data-load-key", imageLoadKey(initialUrl));
+  if (resolved.absolutePath) image.setAttribute("data-absolute-path", resolved.absolutePath);
+  if (hostUrl && typeof hostUrl !== "string") {
+    void hostUrl.then((value) => {
+      if (!value || !image.isConnected) return;
+      image.setAttribute("src", value);
+      image.setAttribute("data-image-src", value);
+      image.setAttribute("data-load-key", imageLoadKey(value));
+      applyImageLoadState(
+        outer, image, value,
+        options.imageLoadStore ?? defaultImageLoadStore(),
+      );
+    }).catch(() => undefined);
+  }
+  image.setAttribute("alt", token.attrs.altText ?? token.attrs.alt ?? "");
+  image.setAttribute("data-src", rawSrc);
+  image.setAttribute("data-syntax", token.attrs.imageSyntax ?? "markdown");
+  image.setAttribute("data-kulangsu-source", rawSrc);
+  image.setAttribute("data-kulangsu-image-syntax", token.attrs.imageSyntax === "html" ? "html" : "markdown");
+  image.setAttribute("data-kulangsu-image-zoom", "100");
+  const title = renderTitle(token);
+  if (title !== null) image.setAttribute("title", title);
+  image.setAttribute("data-token-start", String(token.start));
+  image.setAttribute("data-token-end", String(token.end));
+  image.setAttribute("referrerpolicy", "no-referrer");
+  image.setAttribute("draggable", "false");
+  if (resolved.kind === "data") outer.setAttribute("data-is-data-src", "true");
+  const cleanSrc = rawSrc.split(/[?#]/, 1)[0] ?? rawSrc;
+  if (/\.svg$/i.test(cleanSrc)) outer.classList.add("md-svg-img");
+  if (token.raw.includes("\n")) outer.classList.add("md-image-multi-line");
+  applyImageLoadState(
+    outer, image, initialUrl,
+    options.imageLoadStore ?? defaultImageLoadStore(),
+  );
+  outer.append(image);
+}
+
+function appendHtmlImageHost(
+  doc: Document,
+  outer: HTMLElement,
+  token: InlineToken,
+  info: ReturnType<typeof parseHtmlImageInfo>,
+  options: InlineRenderOptions,
+): void {
+  const host = span(doc, "ne-html-host");
+  attachHtmlHost(host, token.raw, false, false, {
+    rootUrl: options.imageRootUrl ?? options.rootUrl,
+    imageRoots: options.imageRoots,
+    documentDir: options.imageDocumentDir,
+  });
+  const shadowImage = host.shadowRoot?.querySelector("img");
+  if (shadowImage) {
+    shadowImage.setAttribute("data-kulangsu-source", info.src);
+    shadowImage.setAttribute("data-kulangsu-image-syntax", "html");
+    shadowImage.setAttribute("data-kulangsu-image-zoom", String(info.zoom));
+    if (options.imageResolver && info.src) {
+      const resolved = resolveForToken(info.src, options);
+      const hostUrl = resolveWithHost(info.src, token, resolved, options);
+      const apply = (value: string): void => {
+        if (!value) return;
+        shadowImage.setAttribute("src", value);
+        shadowImage.setAttribute("data-image-src", value);
+        shadowImage.setAttribute("data-load-key", imageLoadKey(value));
+      };
+      if (typeof hostUrl === "string") apply(hostUrl);
+      else if (hostUrl) void hostUrl.then(apply).catch(() => undefined);
+    }
+  }
+  outer.append(host);
+}
+
 export function renderImageToken(
   doc: Document,
   source: string,
@@ -163,10 +249,15 @@ export function renderImageToken(
   const syntax = token.attrs.imageSyntax ?? "markdown";
   const missingRef = token.attrs.missingRef === true;
   if (options.expanded.has(token.start)) {
-    return renderExpandedImage(
+    const outer = renderExpandedImage(
       doc, source, token,
       missingRef ? "ne-token ne-image md-image md-no-ref" : "ne-token ne-image md-image",
     );
+    outer.setAttribute("data-syntax", syntax);
+    outer.setAttribute("data-src", token.attrs.src ?? "");
+    outer.setAttribute("data-alt", token.attrs.altText ?? token.attrs.alt ?? "");
+    if (!missingRef) appendMarkdownImagePreview(doc, outer, token, options);
+    return outer;
   }
   const outer = span(doc, "ne-token ne-image md-image");
   for (const [name, value] of Object.entries(tokenAttrs(token))) {
@@ -215,50 +306,7 @@ export function renderImageToken(
   if (components.after) {
     outer.append(span(doc, "ne-meta ne-image-src md-meta md-content md-image-after-src", components.after));
   }
-  const rawSrc = token.attrs.src ?? "";
-  const resolved = resolveForToken(rawSrc, options);
-  const hostUrl = resolveWithHost(rawSrc, token, resolved, options);
-  const initialUrl = typeof hostUrl === "string" && hostUrl
-    ? hostUrl : resolved.loadUrl;
-  const image = doc.createElement("img");
-  image.className = "ne-image-preview";
-  image.setAttribute("src", initialUrl);
-  image.setAttribute("data-image-src", initialUrl);
-  image.setAttribute("data-load-key", imageLoadKey(initialUrl));
-  if (resolved.absolutePath) image.setAttribute("data-absolute-path", resolved.absolutePath);
-  if (hostUrl && typeof hostUrl !== "string") {
-    void hostUrl.then((value) => {
-      if (!value || !image.isConnected) return;
-      image.setAttribute("src", value);
-      image.setAttribute("data-image-src", value);
-      image.setAttribute("data-load-key", imageLoadKey(value));
-      applyImageLoadState(
-        outer, image, value,
-        options.imageLoadStore ?? defaultImageLoadStore(),
-      );
-    }).catch(() => undefined);
-  }
-  image.setAttribute("alt", token.attrs.altText ?? token.attrs.alt ?? "");
-  image.setAttribute("data-src", rawSrc);
-  image.setAttribute("data-syntax", syntax);
-  image.setAttribute("data-kulangsu-source", rawSrc);
-  image.setAttribute("data-kulangsu-image-syntax", syntax === "html" ? "html" : "markdown");
-  image.setAttribute("data-kulangsu-image-zoom", "100");
-  const title = renderTitle(token);
-  if (title !== null) image.setAttribute("title", title);
-  image.setAttribute("data-token-start", String(token.start));
-  image.setAttribute("data-token-end", String(token.end));
-  image.setAttribute("referrerpolicy", "no-referrer");
-  image.setAttribute("draggable", "false");
-  if (resolved.kind === "data") outer.setAttribute("data-is-data-src", "true");
-  const cleanSrc = rawSrc.split(/[?#]/, 1)[0] ?? rawSrc;
-  if (/\.svg$/i.test(cleanSrc)) outer.classList.add("md-svg-img");
-  if (token.raw.includes("\n")) outer.classList.add("md-image-multi-line");
-  applyImageLoadState(
-    outer, image, initialUrl,
-    options.imageLoadStore ?? defaultImageLoadStore(),
-  );
-  outer.append(image);
+  appendMarkdownImagePreview(doc, outer, token, options);
   return outer;
 }
 
@@ -270,10 +318,12 @@ export function renderHtmlImageToken(
 ): HTMLElement {
   if (options.expanded.has(token.start)) {
     const outer = renderExpandedImage(
-      doc, source, token, "ne-token ne-html md-html-inline md-image",
+      doc, source, token, "ne-token ne-html md-html-inline md-image ne-html-image",
     );
+    const info = parseHtmlImageInfo(source, token.start, token.end);
     outer.setAttribute("data-syntax", "html");
-    outer.setAttribute("data-src", parseHtmlImageInfo(source, token.start, token.end).src);
+    outer.setAttribute("data-src", info.src);
+    appendHtmlImageHost(doc, outer, token, info, options);
     return outer;
   }
   const outer = span(doc, "ne-token ne-html md-html-inline md-image ne-html-image");
@@ -290,30 +340,7 @@ export function renderHtmlImageToken(
   if (info.zoom !== 100) outer.setAttribute("data-zoom", String(info.zoom));
   if (info.align) outer.setAttribute("data-align", info.align);
   const meta = span(doc, "ne-meta ne-html-source md-meta", token.raw);
-  const host = span(doc, "ne-html-host");
-  attachHtmlHost(host, token.raw, false, false, {
-    rootUrl: options.imageRootUrl ?? options.rootUrl,
-    imageRoots: options.imageRoots,
-    documentDir: options.imageDocumentDir,
-  });
-  const shadowImage = host.shadowRoot?.querySelector("img");
-  if (shadowImage) {
-    shadowImage.setAttribute("data-kulangsu-source", info.src);
-    shadowImage.setAttribute("data-kulangsu-image-syntax", "html");
-    shadowImage.setAttribute("data-kulangsu-image-zoom", String(info.zoom));
-    if (options.imageResolver && info.src) {
-      const resolved = resolveForToken(info.src, options);
-      const hostUrl = resolveWithHost(info.src, token, resolved, options);
-      const apply = (value: string): void => {
-        if (!value) return;
-        shadowImage.setAttribute("src", value);
-        shadowImage.setAttribute("data-image-src", value);
-        shadowImage.setAttribute("data-load-key", imageLoadKey(value));
-      };
-      if (typeof hostUrl === "string") apply(hostUrl);
-      else if (hostUrl) void hostUrl.then(apply).catch(() => undefined);
-    }
-  }
-  outer.append(meta, host);
+  outer.append(meta);
+  appendHtmlImageHost(doc, outer, token, info, options);
   return outer;
 }

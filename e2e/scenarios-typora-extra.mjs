@@ -148,6 +148,90 @@ scenario("inline html expands markers when the caret enters the token", async (p
   assert.equal(collapsed.overflow, "hidden");
 });
 
+scenario("backward drag selection crosses inline math without breaking", async (page) => {
+  await reset(page);
+  const markdown = "Bold, italic, code, and $x^2$ render in the editor.";
+  await page.setMarkdown(markdown);
+  await page.evaluate(`document.activeElement && document.activeElement.blur()`);
+  await tick(220);
+  const geometry = await page.evaluate(`(() => {
+    const block = document.querySelector(".ne-block");
+    const host = block.querySelector(".ne-math-host");
+    const hostRect = host.getBoundingClientRect();
+    const blockRect = block.getBoundingClientRect();
+    const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+    let node = walker.nextNode();
+    let lastText = null;
+    while (node) {
+      if (!node.parentElement?.closest(".ne-meta")) lastText = node;
+      node = walker.nextNode();
+    }
+    const range = document.createRange();
+    const pos = Math.max(0, lastText.data.lastIndexOf("editor"));
+    range.setStart(lastText, pos + 2);
+    range.setEnd(lastText, pos + 3);
+    const rect = range.getBoundingClientRect();
+    return {
+      startX: rect.left + rect.width / 2,
+      endX: blockRect.left + 10,
+      y: rect.top + rect.height / 2,
+      hostLeft: hostRect.left,
+    };
+  })()`);
+  await page.cdp.send("Input.dispatchMouseEvent", {
+    type: "mousePressed", x: geometry.startX, y: geometry.y,
+    button: "left", buttons: 1, clickCount: 1,
+  });
+  const steps = 24;
+  for (let index = 1; index <= steps; index += 1) {
+    const x = geometry.startX +
+      (geometry.endX - geometry.startX) * index / steps;
+    await page.cdp.send("Input.dispatchMouseEvent", {
+      type: "mouseMoved", x, y: geometry.y, button: "left", buttons: 1,
+    });
+  }
+  await page.cdp.send("Input.dispatchMouseEvent", {
+    type: "mouseReleased", x: geometry.endX, y: geometry.y,
+    button: "left", buttons: 0, clickCount: 1,
+  });
+  await tick(140);
+  const current = await page.invariant("drag across inline math");
+  assert.equal(current.markdown, markdown);
+  const selection = current.selection;
+  assert.ok(selection.anchor > selection.head, "backward drag keeps direction");
+  const mathStart = markdown.indexOf("$x^2$");
+  const mathEnd = mathStart + "$x^2$".length;
+  assert.ok(selection.head < mathStart, "selection starts before inline math");
+  assert.ok(selection.anchor > mathEnd, "selection ends after inline math");
+  assert.ok(
+    selection.anchor >= markdown.indexOf("editor") + 2,
+    "selection reaches the word after inline math",
+  );
+  const dom = await page.evaluate(`(() => {
+    const token = document.querySelector(".ne-token.ne-inlineMath");
+    const sel = getSelection();
+    return {
+      expanded: token?.classList.contains("ne-expanded") ?? false,
+      source: token?.querySelector(".ne-content.ne-math-source")?.textContent ?? "",
+      domText: sel ? sel.toString() : "",
+      direction: sel && sel.anchorNode && sel.focusNode
+        ? (() => {
+            const range = document.createRange();
+            range.setStart(sel.anchorNode, sel.anchorOffset);
+            range.setEnd(sel.focusNode, sel.focusOffset);
+            return sel.anchorNode === sel.focusNode
+              ? (sel.anchorOffset > sel.focusOffset ? "backward" : "forward")
+              : "";
+          })()
+        : "",
+    };
+  })()`);
+  assert.equal(dom.expanded, true);
+  assert.equal(dom.source, "x^2");
+  assert.ok(dom.domText.includes("$x^2$"));
+  assert.ok(dom.domText.includes("render in the ed"));
+});
+
 scenario("raw math and html block checkmarks finish editing and advance selection", async (page) => {
   await reset(page);
   const markdown = "$$\nx+1\n$$\n\nafter";
@@ -250,6 +334,118 @@ scenario("raw math and html block checkmarks finish editing and advance selectio
   })()`);
   assert.equal(entered.editing, true);
   assert.equal(entered.panel, true);
+});
+
+scenario("html block edits with highlighted source, edit and ok tooltip and live preview", async (page) => {
+  await reset(page);
+  const pixel = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+  const html = `<img src="${pixel}" alt="Icon" width="20" />`;
+  await page.setMarkdown(`${html}\n\nafter`);
+  await page.setSelection(1, 0);
+  await tick(100);
+  const resting = await page.evaluate(`(() => {
+    const block = document.querySelector(".ne-block.ne-html");
+    const tip = block?.querySelector(".md-rawblock-tooltip");
+    const edit = block?.querySelector(".md-rawblock-tooltip-edit-btn");
+    return {
+      host: Boolean(block?.querySelector(".ne-html-host")),
+      tooltip: Boolean(tip),
+      tooltipDisplay: tip ? getComputedStyle(tip).display : "",
+      editIcon: edit ? getComputedStyle(edit, "::before").content : "",
+    };
+  })()`);
+  assert.equal(resting.host, true);
+  assert.equal(resting.tooltip, true);
+  assert.equal(resting.editIcon, '"</>"');
+  const rect = await page.evaluate(`(() => {
+    const box = document.querySelector(".ne-block.ne-html").getBoundingClientRect();
+    return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+  })()`);
+  await page.cdp.send("Input.dispatchMouseEvent", {
+    type: "mouseMoved", x: rect.x, y: rect.y,
+  });
+  await tick(80);
+  const hoverDisplay = await page.evaluate(
+    `getComputedStyle(document.querySelector(".ne-block.ne-html .md-rawblock-tooltip")).display`,
+  );
+  assert.equal(hoverDisplay, "block");
+
+  await page.evaluate(
+    `document.querySelector(".ne-block.ne-html .md-rawblock-tooltip-edit-btn").click()`,
+  );
+  await tick(120);
+  const editing = await page.evaluate(`(() => {
+    const block = document.querySelector(".ne-block.ne-html");
+    const source = block?.querySelector(".ne-html-source-input");
+    const tip = block?.querySelector(".md-rawblock-tooltip");
+    const ok = block?.querySelector(".md-rawblock-tooltip-ok-btn");
+    const edit = block?.querySelector(".md-rawblock-tooltip-edit-btn");
+    const preview = block?.querySelector(".md-htmlblock-preview .ne-html-host");
+    const img = preview?.shadowRoot?.querySelector("img");
+    const tag = source?.querySelector(".cm-tag");
+    const attr = source?.querySelector(".cm-attribute");
+    return {
+      active: block?.classList.contains("md-rawblock-on-edit") ?? false,
+      sourceText: source?.textContent ?? "",
+      tagColor: tag ? getComputedStyle(tag).color : "",
+      attrColor: attr ? getComputedStyle(attr).color : "",
+      okDisplay: ok ? getComputedStyle(ok).display : "",
+      editDisplay: edit ? getComputedStyle(edit).display : "",
+      tipDisplay: tip ? getComputedStyle(tip).display : "",
+      previewSrc: img?.getAttribute("src") ?? "",
+      previewAlt: img?.getAttribute("alt") ?? "",
+      previewWidth: img?.getAttribute("width") ?? "",
+      previewDisplay: preview ? getComputedStyle(preview).display : "",
+    };
+  })()`);
+  assert.equal(editing.active, true);
+  assert.equal(editing.sourceText, html);
+  assert.ok(editing.tagColor && editing.attrColor);
+  assert.notEqual(editing.tagColor, editing.attrColor);
+  assert.notEqual(editing.okDisplay, "none");
+  assert.equal(editing.editDisplay, "none");
+  assert.notEqual(editing.tipDisplay, "none");
+  assert.equal(editing.previewSrc, pixel);
+  assert.equal(editing.previewAlt, "Icon");
+  assert.equal(editing.previewWidth, "20");
+  assert.equal(editing.previewDisplay, "block");
+
+  const start = html.indexOf('width="20"') + 'width="'.length;
+  await page.setSelection(0, start, start + 2);
+  await tick(80);
+  await page.typeChar("4");
+  await page.typeChar("0");
+  await tick(180);
+  const current = await page.invariant("html block live edit");
+  assert.equal(current.markdown, `${html.replace('width="20"', 'width="40"')}\n\nafter`);
+  const live = await page.evaluate(`(() => {
+    const img = document.querySelector(".md-htmlblock-preview .ne-html-host")?.shadowRoot?.querySelector("img");
+    return {
+      src: img?.getAttribute("src") ?? "",
+      width: img?.getAttribute("width") ?? "",
+      sourceText: document.querySelector(".ne-html-source-input")?.textContent ?? "",
+    };
+  })()`);
+  assert.equal(live.src, pixel);
+  assert.equal(live.width, "40");
+  assert.equal(live.sourceText, html.replace('width="20"', 'width="40"'));
+
+  await page.evaluate(
+    `document.querySelector(".ne-block.ne-html .md-rawblock-tooltip-ok-btn").click()`,
+  );
+  await tick(120);
+  const collapsed = await page.evaluate(`(() => {
+    const block = document.querySelector(".ne-block.ne-html");
+    const img = block?.querySelector(":scope > .ne-html-host")?.shadowRoot?.querySelector("img");
+    return {
+      active: block?.classList.contains("md-rawblock-on-edit") ?? false,
+      panel: Boolean(block?.querySelector(".md-htmlblock-panel")),
+      width: img?.getAttribute("width") ?? "",
+    };
+  })()`);
+  assert.equal(collapsed.active, false);
+  assert.equal(collapsed.panel, false);
+  assert.equal(collapsed.width, "40");
 });
 
 scenario("backspace at raw block start follows Typora fence rules", async (page) => {

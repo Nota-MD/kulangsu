@@ -35,6 +35,15 @@ test("mark boundaries expand inclusively and after token stays collapsed", () =>
   assert.equal(expandedTokenStarts(tokens, 9, 9).size, 0);
 });
 
+test("link boundaries stay expanded while caret touches either end", () => {
+  const source = "[github](https://e.test)";
+  const tokens = lexInline(source);
+  const end = source.length;
+  assert.deepEqual(Array.from(expandedTokenStarts(tokens, end, end)), [0]);
+  assert.deepEqual(Array.from(expandedTokenStarts(tokens, 0, 0)), [0]);
+  assert.equal(expandedTokenStarts(tokens, end + 1, end + 1).size, 0);
+});
+
 test("selection overlapping multiple tokens expands each", () => {
   const source = "**a** and *b*";
   const tokens = lexInline(source);

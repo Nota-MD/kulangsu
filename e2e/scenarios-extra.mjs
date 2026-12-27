@@ -289,6 +289,33 @@ scenario("typing creates lists, empty image buttons, and inline math", async (pa
   assert.equal(mathCount, 1);
 });
 
+scenario("typing a link closing parenthesis stays in source mode", async (page) => {
+  const link = "[github](https://e.test)";
+  await page.setMarkdown(link.slice(0, -1));
+  await page.setSelection(0, link.length - 1);
+  await page.evaluate(`window.__kulangsu.editor.focus()`);
+  await tick(60);
+  await page.typeChar(")");
+  let current = await page.invariant("link closing paren typed");
+  assert.equal(current.markdown, link);
+  assert.equal(current.selection.anchor, link.length);
+  assert.equal(current.expanded.length, 1);
+  assert.equal(current.expanded[0].text, link);
+  const token = await page.evaluate(`(() => {
+    const node = document.querySelector(".ne-link");
+    return {
+      expanded: node?.classList.contains("ne-expanded") ?? false,
+      text: node?.textContent ?? "",
+    };
+  })()`);
+  assert.equal(token.expanded, true);
+  assert.equal(token.text, link);
+  await page.typeChar(" ");
+  current = await page.invariant("link after trailing space");
+  assert.equal(current.markdown, `${link} `);
+  assert.equal(current.expanded.length, 0);
+});
+
 scenario("task checkboxes toggle source and undo", async (page) => {
   await page.setMarkdown("- [ ] task\n- [x] done");
   let current = await page.invariant("task initial");

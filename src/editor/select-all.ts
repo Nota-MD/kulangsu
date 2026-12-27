@@ -270,6 +270,7 @@ export function applySelectAll(host: KeyboardHost, event: KeyboardEvent): boolea
     host.applySelection(local);
     return true;
   }
+  host.renderSelection(selection, true);
   const applied = selectDocumentSelection(host.root, doc);
   if (applied) event.preventDefault();
   return applied;

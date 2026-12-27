@@ -26,6 +26,7 @@ import { scenarios as typoraExtraScenarios } from "./scenarios-typora-extra.mjs"
 import { scenarios as imageTyporaScenarios } from "./scenarios-image-typora.mjs";
 import { scenarios as selectionAllScenarios } from "./scenarios-selection-all.mjs";
 import { scenarios as knuthPlassScenarios } from "./scenarios-knuth-plass.mjs";
+import { scenarios as kissApiScenarios } from "./scenarios-kiss-api.mjs";
 const scenarios = [
   ...baseScenarios,
   ...extraScenarios,
@@ -44,6 +45,7 @@ const scenarios = [
   ...imageTyporaScenarios,
   ...selectionAllScenarios,
   ...knuthPlassScenarios,
+  ...kissApiScenarios,
 ];
 
 async function main() {

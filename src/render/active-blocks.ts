@@ -1,8 +1,12 @@
-import { diagramKind } from "../model/block-types.ts";
+import { diagramKind, isDiagramBlock, isMathFenceBlock } from "../model/block-types.ts";
 import { mathFenceLine } from "../model/markers.ts";
+import { hasBlockPrefix, stripPrefixSource } from "../model/prefix.ts";
 import type { BlockNode } from "../model/types.ts";
 import { appendSourceCodeMirror } from "./code-block.ts";
+import { highlightCodeLines } from "./code-highlight.ts";
+import { fenceInnerContent } from "./fence-content.ts";
 import { attachFlowHost } from "./flow-render.ts";
+import { attachHtmlHost, isInvisibleHtmlSource, type HtmlHostMediaOptions } from "./html-render.ts";
 import { attachMathHost } from "./math-render.ts";
 import { attachMermaidHost } from "./mermaid-render.ts";
 import { attachSequenceHost } from "./sequence-render.ts";
@@ -78,6 +82,7 @@ export function renderActiveHtmlBlock(
   doc: Document,
   element: HTMLElement,
   block: BlockNode,
+  media?: HtmlHostMediaOptions,
 ): void {
   element.append(rawblockTooltip(doc, "HTML"));
   const panel = doc.createElement("div");
@@ -86,8 +91,25 @@ export function renderActiveHtmlBlock(
   const source = doc.createElement("div");
   source.className = "md-rawblock-input md-rawblock-control ne-html-source-input";
   source.setAttribute("contenteditable", "true");
-  source.textContent = block.source;
+  source.setAttribute("spellcheck", "false");
+  const lines = highlightCodeLines(doc, block.source, "html");
+  for (let index = 0; index < lines.length; index += 1) {
+    if (index > 0) source.append(doc.createTextNode("\n"));
+    source.append(lines[index]!);
+  }
   panel.append(source);
+  const previewSource = hasBlockPrefix(block.attrs)
+    ? stripPrefixSource(block.source, block.attrs) : block.source;
+  if (previewSource.trim() && !isInvisibleHtmlSource(previewSource)) {
+    const preview = doc.createElement("div");
+    preview.className = "md-htmlblock-preview ne-html-preview";
+    preview.setAttribute("contenteditable", "false");
+    const host = doc.createElement("div");
+    host.className = "ne-html-preview-host";
+    attachHtmlHost(host, previewSource, true, false, media);
+    preview.append(host);
+    panel.append(preview);
+  }
   element.append(panel);
 }
 
@@ -187,6 +209,7 @@ export function appendDiagramPreview(
   }
   panel.append(error);
   element.append(panel);
+  element.setAttribute("data-ne-preview-source", innerSource);
 }
 
 export function appendMathFencePreview(
@@ -205,6 +228,7 @@ export function appendMathFencePreview(
   attachMathHost(host, rendered, true);
   preview.append(host);
   element.append(panel);
+  element.setAttribute("data-ne-preview-source", innerSource);
 }
 
 export function appendInactiveMathFencePreview(
@@ -239,4 +263,34 @@ export function appendInactiveDiagramPanel(
   else attachMermaidHost(host, innerSource);
   preview.append(host);
   element.append(panel);
+}
+
+/**
+ * Refresh the derived preview of an active code block in place while its
+ * CodeMirror source editor stays mounted. Returns true when the preview
+ * changed and its layout should be resynchronized.
+ */
+export function refreshActiveCodePreview(element: HTMLElement, block: BlockNode): boolean {
+  if (block.type !== "code") return false;
+  const math = isMathFenceBlock(block);
+  const diagram = isDiagramBlock(block);
+  if (!math && !diagram) return false;
+  const inner = fenceInnerContent(block);
+  if (element.getAttribute("data-ne-preview-source") === inner) return false;
+  if (math) {
+    const host = element.querySelector<HTMLElement>(
+      ":scope > .md-fences-math-panel .ne-edit-preview-host",
+    );
+    if (!host) return false;
+    const rendered = emptyMathSource(inner);
+    host.setAttribute("data-math-source", rendered);
+    attachMathHost(host, rendered, true);
+  } else {
+    const panel = element.querySelector<HTMLElement>(":scope > .md-fences-adv-panel");
+    if (!panel) return false;
+    panel.remove();
+    appendDiagramPreview(element.ownerDocument, element, block, inner);
+  }
+  element.setAttribute("data-ne-preview-source", inner);
+  return true;
 }

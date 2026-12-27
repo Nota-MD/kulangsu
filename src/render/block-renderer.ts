@@ -450,7 +450,7 @@ export function renderBlockContent(
   }
   if (block.type === "html" || block.type === "toc") {
     if (active && block.type === "html") {
-      renderActiveHtmlBlock(doc, element, block);
+      renderActiveHtmlBlock(doc, element, block, { rootUrl: context?.rootUrl, imageRoots: context?.imageRoots, documentDir: context?.imageDocumentDir });
     } else if (active) {
       element.append(doc.createTextNode(block.source));
     } else {

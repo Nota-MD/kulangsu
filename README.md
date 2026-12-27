@@ -38,6 +38,17 @@ for native compatibility.
   source reveal after a 10 ms delay, single editing host with multi-block
   selection, prefix-aware nested editing, move line up/down, task toggling and
   block exit (Backspace/Enter) for nested quotes, lists and prefixed blocks.
+  Backward drags preserve source order and caret direction, link ending
+  boundaries stay in source mode until the caret leaves, and whole-document
+  Ctrl/Cmd+A expands every inline token to source.
+- Images and HTML blocks: image source editing keeps live previews below the
+  source for Markdown and inline HTML images, and raw HTML blocks open a
+  syntax-highlighted source editor with live preview and `HTML </>` / check
+  tooltip controls.
+- Whole-document host API: `replaceDocument(markdown)` records one undo step
+  and `showReview(proposedMarkdown, mode?)` overlays a source-preserving
+  whole-document diff or result preview (`setReviewMode`, `closeReview`)
+  without mutating the document or adding plugin-specific core hooks.
 - Keyboard editing: printable input, extended auto-pair and selection wrap,
   Enter, Shift+Enter, Backspace, Delete, Tab, arrow navigation, undo/redo,
   paste and copy/cut of Markdown source with semantic HTML clipboard flavors.

@@ -199,6 +199,92 @@ scenario("typora image load state refresh and host resolver work", async (page) 
   assert.equal(resolved[2], "resolved://host.png");
 });
 
+scenario("editing markdown and inline html image sources keeps live preview below", async (page) => {
+  await reset(page);
+  const pixel = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+  const markdown = `![One](${pixel})`;
+  await page.setMarkdown(markdown);
+  await tick(100);
+  await page.evaluate(`document.querySelector(".md-image img.ne-image-preview").dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))`);
+  await tick(100);
+  const expanded = await page.evaluate(`(() => {
+    const item = document.querySelector(".md-image");
+    const preview = item?.querySelector(".ne-image-preview");
+    const source = item?.querySelector(".ne-image-src");
+    return {
+      expanded: item?.classList.contains("ne-expanded") ?? false,
+      previewDisplay: preview ? getComputedStyle(preview).display : "",
+      previewSrc: preview?.getAttribute("src") ?? "",
+      sourceDisplay: source ? getComputedStyle(source).display : "",
+    };
+  })()`);
+  assert.equal(expanded.expanded, true);
+  assert.equal(expanded.previewDisplay, "block");
+  assert.equal(expanded.previewSrc, pixel);
+  assert.equal(expanded.sourceDisplay, "block");
+  await page.setSelection(0, 2, 5);
+  await tick(70);
+  for (const char of "Two") await page.typeChar(char);
+  await tick(180);
+  let current = await page.invariant("markdown image live edit");
+  assert.equal(current.markdown, `![Two](${pixel})`);
+  const markdownLive = await page.evaluate(`(() => {
+    const item = document.querySelector(".md-image");
+    let img = item?.querySelector(".ne-image-preview");
+    return {
+      expanded: item?.classList.contains("ne-expanded") ?? false,
+      alt: img?.getAttribute("alt") ?? "",
+      src: img?.getAttribute("src") ?? "",
+    };
+  })()`);
+  assert.equal(markdownLive.expanded, true);
+  assert.equal(markdownLive.alt, "Two");
+  assert.equal(markdownLive.src, pixel);
+
+  const html = `before <img src="${pixel}" alt="Inline" width="16" /> after`;
+  await page.setMarkdown(html);
+  await tick(100);
+  await page.evaluate(`document.querySelector(".ne-html-image .ne-html-host").dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))`);
+  await tick(100);
+  const inline = await page.evaluate(`(() => {
+    const item = document.querySelector(".ne-html-image");
+    const host = item?.querySelector(".ne-html-host");
+    const img = host?.shadowRoot?.querySelector("img");
+    return {
+      expanded: item?.classList.contains("ne-expanded") ?? false,
+      hostDisplay: host ? getComputedStyle(host).display : "",
+      src: img?.getAttribute("src") ?? "",
+      width: img?.getAttribute("width") ?? "",
+    };
+  })()`);
+  assert.equal(inline.expanded, true);
+  assert.equal(inline.hostDisplay, "block");
+  assert.equal(inline.src, pixel);
+  assert.equal(inline.width, "16");
+  const start = html.indexOf('width="16"') + 'width="'.length;
+  await page.setSelection(0, start, start + 2);
+  await tick(70);
+  await page.typeChar("3");
+  await page.typeChar("2");
+  await tick(180);
+  current = await page.invariant("inline html image live edit");
+  assert.equal(current.markdown, html.replace('width="16"', 'width="32"'));
+  const inlineLive = await page.evaluate(`(() => {
+    const item = document.querySelector(".ne-html-image");
+    const img = item?.querySelector(".ne-html-host")?.shadowRoot?.querySelector("img");
+    return {
+      expanded: item?.classList.contains("ne-expanded") ?? false,
+      src: img?.getAttribute("src") ?? "",
+      alt: img?.getAttribute("alt") ?? "",
+      width: img?.getAttribute("width") ?? "",
+    };
+  })()`);
+  assert.equal(inlineLive.expanded, true);
+  assert.equal(inlineLive.src, pixel);
+  assert.equal(inlineLive.alt, "Inline");
+  assert.equal(inlineLive.width, "32");
+});
+
 scenario("typora image paste drop html uri list and export work", async (page) => {
   await reset(page);
   await page.setMarkdown("");

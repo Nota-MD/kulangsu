@@ -3,6 +3,8 @@ import {
   backspaceAtBoundary, replaceBlockSource, verticalNavigation,
 } from "./block-commands.ts";
 import type { CommandOutcome } from "./block-commands.ts";
+import { refreshActiveCodePreview } from "../render/active-blocks.ts";
+import { syncPreviewPanelLayout } from "../render/preview-layout.ts";
 import { CodeEditorController, type CodeEditorHost } from "./code-editor.ts";
 import { deleteForward, rawBlockBackspace } from "./delete-commands.ts";
 
@@ -70,6 +72,9 @@ export function createCodeEditor(host: CodeBridgeHost): CodeEditorController {
     );
     host.setDoc(outcome.doc);
     host.setLastSelection({ blockId, anchor, head });
+    const block = host.doc().blocks.find((item) => item.id === blockId);
+    const element = host.blockElement(blockId);
+    if (block && element && refreshActiveCodePreview(element, block)) syncPreviewPanelLayout(element);
     host.emitChange();
   };
   const callbacks: CodeEditorHost = {

@@ -45,6 +45,8 @@ import { effectiveImageHost, executeImageAction } from "./image-controller.ts";
 import type { ImageMenuRequest } from "./image-menu.ts";
 import { handleEditorImageContextMenu, handleEditorImageDoubleClick } from "./image-events.ts";
 import { KpLayoutController } from "./knuth-plass/controller.ts";
+import { ReviewController, type ReviewMode } from "./review.ts";
+import { selectionAtMarkdownOffset, selectionToMarkdownOffset } from "./markdown-offset.ts";
 const rootOwners = new WeakMap<HTMLElement, symbol>();
 class EditorController implements EditorHandle {
   private readonly root: HTMLElement; private readonly host: EditorHost; private readonly onChange?: (markdown: string) => void;
@@ -52,14 +54,14 @@ class EditorController implements EditorHandle {
   private readonly blockElements = new Map<string, HTMLElement>(); private readonly renderedKeys = new Map<string, string>();
   private readonly cleanups: Array<() => void> = [];
   private doc: DocumentModel; private lastSelection: SourceSelection | null = null; private composing = false;
-  private restoringSelection = false; private treeKey = ""; private selectionTimer = 0; private showLineNumbers = false;
+  private restoringSelection = false; private treeKey = ""; private selectionTimer = 0; private showLineNumbers = false; private dragSelecting = false; private dragPending = false;
   private settings: EditorSettings; private readonly applyDocumentSettings: boolean;
   private readonly codeLanguage: CodeLanguageController;
   private readonly input: InputController; private readonly owner = Symbol("editor"); private readonly compositionSettler: CompositionSettler;
   private readonly imageLoadStore: ImageLoadStore = createImageLoadStore();
   private readonly documentDir?: string; private readonly imageRootUrl?: string; private readonly imageRoots?: ImageRoot[];
   private readonly onImageContextMenu?: (menu: ImageMenuRequest) => void; private imageCacheBust?: number;
-  private readonly codeEditor: CodeEditorController; private readonly kp: KpLayoutController;
+  private readonly codeEditor: CodeEditorController; private readonly kp: KpLayoutController; private readonly review: ReviewController;
   constructor(options: EditorOptions) {
     this.root = options.root; this.host = options.host ?? {};
     this.onChange = options.onChange;
@@ -91,7 +93,7 @@ class EditorController implements EditorHandle {
     this.keyHost = {
       root: this.root, isComposing: () => this.composing,
       doc: () => this.doc, lastSelection: () => this.lastSelection, currentSelection: () => this.currentSelection(),
-      setLastSelection: (s) => { this.lastSelection = s; }, renderSelection: (s) => { this.renderBlocks(s, false); },
+      setLastSelection: (s) => { this.lastSelection = s; }, renderSelection: (s, expandAll) => { this.renderBlocks(s, false, expandAll); },
       applySelection: (selection) => this.applySelection(selection), applyOutcome: (outcome) => this.applyCommandOutcome(outcome),
       recordInput: () => { this.history.record(this.snapshot(), "input"); }, replaceSelection: (text, caret) => this.replaceSelectionText(text, caret),
       clearSelection: () => this.clearSelectionRange(), undo: () => { this.undo(); }, redo: () => { this.redo(); },
@@ -110,6 +112,7 @@ class EditorController implements EditorHandle {
       applySelection: (selection) => this.applySelection(selection), blockElement: (id) => this.blockElements.get(id) ?? null,
       undo: () => { this.undo(); }, redo: () => { this.redo(); },
     }); this.kp = new KpLayoutController({ root: this.root, enabled: () => this.settings.knuthPlass, composing: () => this.composing });
+    this.review = new ReviewController({ root: this.root, sourceDoc: () => this.doc, documentDir: this.documentDir, imageRootUrl: this.imageRootUrl, imageRoots: this.imageRoots, smartRender: () => this.settings.smartRenderConfig() });
     this.root.setAttribute("contenteditable", "true");
     this.root.replaceChildren();
     if (options.themeCss) applyThemeCss(options.themeCss);
@@ -125,16 +128,23 @@ class EditorController implements EditorHandle {
   }
   getMarkdown(): string { return serializeDocument(this.doc); }
   getDocument(): DocumentModel { return cloneDocument(this.doc); }
-  setMarkdown(markdown: string): void {
-    this.history.clear();
+  setMarkdown(markdown: string): void { this.history.clear(); this.replaceMarkdown(markdown, false); }
+  replaceDocument(markdown: string): boolean {
+    this.history.record(this.snapshot(), "command");
+    this.replaceMarkdown(markdown, true);
+    return true;
+  }
+  showReview(proposedMarkdown: string, mode: ReviewMode = "diff"): void { this.review.show(proposedMarkdown, mode); }
+  setReviewMode(mode: ReviewMode): void { this.review.setMode(mode); }
+  closeReview(): void { this.review.close(); }
+  private replaceMarkdown(markdown: string, preserveOffset: boolean): void {
+    this.review.close();
+    const previous = preserveOffset ? selectionToMarkdownOffset(this.doc, this.currentSelection() ?? this.lastSelection) : 0;
     clearSelectionHighlight(this.root);
     const parsed = parseDocument(markdown);
-    if (this.applyDocumentSettings) {
-      this.settings.update(documentProfileFromBlocks(parsed.blocks).editor);
-    }
+    if (this.applyDocumentSettings) this.settings.update(documentProfileFromBlocks(parsed.blocks).editor);
     this.doc = ensureDocument(parsed);
-    const first = this.doc.blocks[0]!;
-    const selection = { blockId: first.id, anchor: 0, head: 0 };
+    const selection = preserveOffset ? selectionAtMarkdownOffset(this.doc, previous) : (() => { const first = this.doc.blocks[0]!; return { blockId: first.id, anchor: 0, head: 0 }; })();
     this.lastSelection = selection;
     this.renderBlocks(selection, true);
     this.applySelection(selection);
@@ -142,8 +152,7 @@ class EditorController implements EditorHandle {
   }
   setShowLineNumbers(enabled: boolean): void {
     if (this.showLineNumbers === enabled) return;
-    this.showLineNumbers = enabled;
-    this.renderBlocks(this.lastSelection, true);
+    this.showLineNumbers = enabled; this.renderBlocks(this.lastSelection, true);
   }
   setCodeLineWrap(enabled: boolean): void {
     this.settings.setLineWrap(enabled);
@@ -242,7 +251,7 @@ class EditorController implements EditorHandle {
     });
   }
   destroy(): void {
-    clearSelectionHighlight(this.root); this.kp.destroy();
+    clearSelectionHighlight(this.root); this.kp.destroy(); this.review.destroy();
     this.codeEditor.destroy();
     this.compositionSettler.cancel(); this.clearSelectionTimer();
     this.codeLanguage.destroy(); this.input.destroy();
@@ -271,7 +280,7 @@ class EditorController implements EditorHandle {
   }
   private emitChange(): void { this.onChange?.(serializeDocument(this.doc)); }
   private currentSelection(): SourceSelection | null { return this.codeEditor.selection() ?? currentBlockSelection(this.root); }
-  private renderBlocks(selection: SourceSelection | null, force = false): boolean {
+  private renderBlocks(selection: SourceSelection | null, force = false, expandAll = false): boolean {
     const wanted = new Set<string>(); const kpBlocks: HTMLElement[] = [];
     let changed = false;
     this.codeEditor.beforeRender(selection, this.doc, force);
@@ -309,7 +318,7 @@ class EditorController implements EditorHandle {
         focusRange: this.settings.focusMode && this.settings.focusScope === "sentence" &&
           selection?.blockId === block.id ? sentenceFocusRange(block, selection.anchor) : undefined,
       };
-      const expanded = expandedStartsForBlock(block, selection, context);
+      const expanded = expandedStartsForBlock(block, selection, context, expandAll);
       const active =
         selection?.blockId === block.id &&
         (usesDerivedView(block) || block.type === "code");
@@ -357,7 +366,7 @@ class EditorController implements EditorHandle {
     return changed;
   }
   private handleKeyDownEvent(event: KeyboardEvent): void {
-    if (this.composing || event.isComposing) return;
+    if (this.composing || event.isComposing || this.review.isActive()) return;
     if (this.codeLanguage.handleKeyDownEvent(event)) return;
     if (event.defaultPrevented || this.codeEditor.contains(event.target)) return;
     handleKeyDown(event, this.keyHost);
@@ -471,6 +480,7 @@ class EditorController implements EditorHandle {
     this.cleanups.push(
       bindEditorEvents(this.root, {
         beforeInput: (event) => {
+          if (this.review.isActive()) { event.preventDefault(); return; }
           if (!this.codeEditor.contains(event.target)) this.input.handleBeforeInput(event);
         },
         input: (event) => {
@@ -497,9 +507,7 @@ class EditorController implements EditorHandle {
           if (!this.codeEditor.contains(event.target)) this.compositionSettler.end(event.data ?? "");
         },
         selectionChange: () => this.handleSelectionChange(),
-        mouseDown: (event) => {
-          handleMediaMouseDown(event);
-        },
+        mouseDown: (event) => { if (event.button === 0) { this.dragSelecting = true; this.dragPending = false; } handleMediaMouseDown(event); },
         click: (event) => this.handleClick(event),
         contextMenu: (event) => handleEditorImageContextMenu(event, { root: this.root, doc: this.doc, host: effectiveImageHost(this.host, { documentDir: this.documentDir, imageRootUrl: this.imageRootUrl, imageRoots: this.imageRoots }), select: (s) => this.setSelection(s.blockId, s.anchor, s.head), onImageContextMenu: this.onImageContextMenu, runAction: (action) => this.runImageAction(action) }),
         doubleClick: (event) => handleEditorImageDoubleClick(event, { doc: this.doc, select: (s) => this.setSelection(s.blockId, s.anchor, s.head) }),
@@ -516,7 +524,10 @@ class EditorController implements EditorHandle {
         },
       }),
     );
+    document.addEventListener("mouseup", this.endDrag); window.addEventListener("blur", this.endDrag);
+    this.cleanups.push(() => { document.removeEventListener("mouseup", this.endDrag); window.removeEventListener("blur", this.endDrag); });
   }
+  private readonly endDrag = (): void => { if (!this.dragSelecting) return; this.dragSelecting = false; if (this.dragPending) { this.dragPending = false; this.handleSelectionChange(); } };
   private clipboardDeps(): ClipboardDeps {
     return buildEditorClipboardDeps({
       doc: this.doc, root: this.root, host: this.host,
@@ -543,6 +554,7 @@ class EditorController implements EditorHandle {
     if (!selection || !findBlock(this.doc, selection.blockId)) return;
     this.lastSelection = selection;
     this.clearSelectionTimer();
+    if (this.dragSelecting) { this.dragPending = true; return; }
     this.selectionTimer = window.setTimeout(() => {
       this.selectionTimer = 0;
       if (this.restoringSelection || this.composing) return;

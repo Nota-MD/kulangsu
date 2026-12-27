@@ -51,12 +51,25 @@ function smartMatchStarts(
   return starts;
 }
 
+export function allExpandedStarts(tokens: InlineToken[]): Set<number> {
+  const starts = new Set<number>();
+  const visit = (items: InlineToken[]): void => {
+    for (const token of items) {
+      if (token.type === "text") continue;
+      starts.add(token.start);
+      if (token.children) visit(token.children);
+    }
+  };
+  visit(tokens);
+  return starts;
+}
+
 export function expandedStartsForBlock(
   block: BlockNode,
   selection: SourceSelection | null,
   context?: RenderContext,
+  expandAll = false,
 ): Set<number> {
-  if (!selection || selection.blockId !== block.id) return EMPTY_STARTS;
   if (
     isRawBlockType(block.type) ||
     block.type === "hr" ||
@@ -64,12 +77,17 @@ export function expandedStartsForBlock(
   ) {
     return EMPTY_STARTS;
   }
+  if (!expandAll && (!selection || selection.blockId !== block.id)) {
+    return EMPTY_STARTS;
+  }
   const tokens = blockTokens(block, context).tokens;
-  const starts = expandedTokenStarts(tokens, selection.anchor, selection.head);
+  const starts = expandAll
+    ? allExpandedStarts(tokens)
+    : expandedTokenStarts(tokens, selection!.anchor, selection!.head);
   if (context?.smartRender) {
-    for (const start of smartMatchStarts(
-      tokens, context.smartRender, selection.anchor, selection.head,
-    )) {
+    const from = expandAll ? 0 : selection!.anchor;
+    const to = expandAll ? block.source.length : selection!.head;
+    for (const start of smartMatchStarts(tokens, context.smartRender, from, to)) {
       starts.add(start);
     }
   }
@@ -78,7 +96,7 @@ export function expandedStartsForBlock(
 
 const BOUNDARY_MARK_TOKENS = new Set([
   "strong", "em", "strike", "highlight", "subscript", "superscript", "code",
-  "escape", "inlineMath", "html",
+  "escape", "inlineMath", "html", "link",
 ]);
 
 function intersects(

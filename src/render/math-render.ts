@@ -215,7 +215,9 @@ mjx-container svg { display: inline-block; max-width: 100%; height: auto; vertic
 :host([data-display="true"].ne-in-text-selection) mjx-container svg, :host([data-display="true"].ne-in-text-selection) math { background: var(--select-text-bg-color, #b5d6fc); }
 math { display: inline-block; max-width: 100%; vertical-align: baseline; }
 :host([data-display="true"]) math { display: block; }
-[data-mml-node="merror"] { fill: #c62828; }
+g[data-mml-node="merror"] > rect[data-background] { fill: #fff176; stroke: none; }
+g[data-mml-node="merror"] > g, g[data-mml-node="merror"] { fill: #c62828; }
+merror { color: #c62828; background: #fff176; }
 `;
 
 const pendingMath = new WeakMap<HTMLElement, number>();
