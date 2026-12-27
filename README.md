@@ -7,6 +7,17 @@ rendered from that source. The implementation is independent; public format
 keys, CSS selectors and CSS variables follow documented Typora 1.x conventions
 for native compatibility.
 
+## Install
+
+```sh
+npm install @nota-md/kulangsu
+```
+
+```ts
+import { createEditor } from "@nota-md/kulangsu";
+import "@nota-md/kulangsu/editor.css";
+```
+
 ## Rules
 
 - Production code, comments, identifiers, CSS, markup and docs stay

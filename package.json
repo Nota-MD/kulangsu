@@ -1,6 +1,6 @@
 {
   "name": "@nota-md/kulangsu",
-  "version": "0.0.1",
+  "version": "0.24.0-unstable",
   "description": "The host-neutral Markdown editor engine for kulangsu.",
   "license": "BSD-2-Clause",
   "type": "module",
@@ -22,7 +22,9 @@
     "build:demo": "node tools/build-demo.mjs",
     "check": "npm run ascii && npm run typecheck && npm test && npm run build:demo && npm run test:e2e && npm run test:gfm",
     "demo": "node tools/serve-demo.mjs",
-    "test:legacy": "node e2e/legacy-run.mjs"
+    "test:legacy": "node e2e/legacy-run.mjs",
+    "build": "node tools/build-package.mjs",
+    "pack:check": "npm pack --dry-run"
   },
   "dependencies": {
     "@codemirror/commands": "6.11.2",
@@ -45,5 +47,23 @@
     "@types/node": "26.6.12",
     "esbuild": "0.28.2",
     "typescript": "7.1.2"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist",
+    "src",
+    "README.md",
+    "LICENSE",
+    "THIRD-PARTY.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./editor.css": "./dist/editor.css",
+    "./package.json": "./package.json"
   }
 }
