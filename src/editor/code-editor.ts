@@ -1,17 +1,17 @@
-import { EditorState, Prec, type Range } from "@codemirror/state";
+import { EditorState, Prec } from "@codemirror/state";
 import { defaultKeymap } from "@codemirror/commands";
 import {
-  Decoration, EditorView, GutterMarker, ViewPlugin, WidgetType,
-  drawSelection, gutter, highlightActiveLine, keymap,
+  EditorView, ViewPlugin, drawSelection, gutter, highlightActiveLine, keymap,
   type Command, type DecorationSet, type ViewUpdate,
 } from "@codemirror/view";
-import { fenceEnd, fenceHeaderParts, fenceStart } from "../model/markers.ts";
+import { fenceHeaderParts } from "../model/markers.ts";
 import { isDiagramBlock, isMathFenceBlock } from "../model/block-types.ts";
-import { splitBlockLines } from "../model/prefix.ts";
 import type { BlockNode, DocumentModel, SourceSelection } from "../model/types.ts";
+import { parseFenceNumberOptions } from "../render/code-highlight.ts";
 import {
-  highlightCodeSegments, parseFenceNumberOptions,
-} from "../render/code-highlight.ts";
+  NumberMarker, SpacerMarker, buildDecorations, docToSource, readMeta,
+  reconstructSource, sourceToDoc, syncCompatClasses, type CodeMeta,
+} from "./code-editor-shared.ts";
 
 export interface CodeEditorConfig {
   lineNumbers?: boolean;
@@ -27,6 +27,7 @@ export interface CodeEditorHost {
   deleteEmpty(blockId: string): boolean;
   undo(): void;
   redo(): void;
+  select(blockId: string, offset: number): void;
   changed(
     blockId: string,
     source: string,
@@ -36,20 +37,7 @@ export interface CodeEditorHost {
   selected(blockId: string, anchor: number, head: number): void;
 }
 
-interface CodeMeta {
-  blockId: string;
-  lang: string;
-  closed: boolean;
-  emptyClosed: boolean;
-  unclosedTrailing: boolean;
-  rawOpenLine: string;
-  rawCloseLine: string;
-  prefixes: string[];
-  defaultPrefix: string;
-  value: string;
-}
-
-interface ActiveCode {
+interface CodeView {
   blockId: string;
   element: HTMLElement;
   wrapper: HTMLElement;
@@ -57,228 +45,7 @@ interface ActiveCode {
   meta: CodeMeta;
   lastSource: string;
   syncing: boolean;
-}
-
-function splitLine(line: string, prefix: string, openerIndent: number): { line: string; prefix: string } {
-  let count = 0;
-  while (count < openerIndent && line[count] === " ") count += 1;
-  return { line: line.slice(count), prefix: prefix + line.slice(0, count) };
-}
-
-function readMeta(block: BlockNode): CodeMeta | null {
-  const layout = splitBlockLines(block.source, block.attrs);
-  const rawLines = layout.rawLines;
-  const lines = layout.lines;
-  const first = lines[0] ?? "";
-  const opener = fenceStart(first);
-  if (!opener) return null;
-  const closed = lines.length >= 2 &&
-    fenceEnd(lines[lines.length - 1] ?? "", opener);
-  const openerIndent = /^ */.exec(first)?.[0]?.length ?? 0;
-  const middle: string[] = [];
-  const prefixes: string[] = [];
-  const limit = closed ? lines.length - 1 : lines.length;
-  for (let index = 1; index < limit; index += 1) {
-    const stripped = splitLine(
-      lines[index] ?? "", layout.prefixes[index] ?? "", openerIndent,
-    );
-    middle.push(stripped.line);
-    prefixes.push(stripped.prefix);
-  }
-  const content = closed
-    ? (middle.length > 0 ? `${middle.join("\n")}\n` : "")
-    : middle.join("\n");
-  const trailing = content.endsWith("\n");
-  const value = trailing ? content.slice(0, -1) : content;
-  const basePrefix = layout.prefixes[0] ?? "";
-  const defaultPrefix = prefixes[0] ?? `${basePrefix}${" ".repeat(openerIndent)}`;
-  return {
-    blockId: block.id,
-    lang: String(block.attrs.lang ?? ""),
-    closed,
-    emptyClosed: closed && middle.length === 0,
-    unclosedTrailing: !closed && trailing,
-    rawOpenLine: rawLines[0] ?? "",
-    rawCloseLine: closed ? (rawLines[rawLines.length - 1] ?? "") : "",
-    prefixes,
-    defaultPrefix,
-    value,
-  };
-}
-
-function prefixFor(meta: CodeMeta, index: number): string {
-  return meta.prefixes[index] ?? meta.defaultPrefix;
-}
-
-function reconstructSource(meta: CodeMeta, value: string): string {
-  const middle = meta.closed && meta.emptyClosed && value === ""
-    ? [] : value.split("\n");
-  const raw = [meta.rawOpenLine];
-  for (let index = 0; index < middle.length; index += 1) {
-    raw.push(`${prefixFor(meta, index)}${middle[index]!}`);
-  }
-  if (meta.closed) raw.push(meta.rawCloseLine);
-  let source = raw.join("\n");
-  if (!meta.closed && meta.unclosedTrailing && !value.endsWith("\n")) {
-    source += "\n";
-  }
-  return source;
-}
-
-function lineStarts(source: string): number[] {
-  const starts = [0];
-  for (let index = 0; index < source.length; index += 1) {
-    if (source[index] === "\n") starts.push(index + 1);
-  }
-  return starts;
-}
-
-function sourceToDoc(view: EditorView, meta: CodeMeta, source: string, offset: number): number {
-  const starts = lineStarts(source);
-  const clamped = Math.max(0, Math.min(source.length, offset));
-  let lineIndex = starts.length - 1;
-  for (let index = 0; index < starts.length; index += 1) {
-    const end = index + 1 < starts.length ? starts[index + 1]! - 1 : source.length;
-    if (clamped <= end) {
-      lineIndex = index;
-      break;
-    }
-  }
-  if (lineIndex === 0) return 0;
-  if (meta.closed && lineIndex >= starts.length - 1) {
-    return view.state.doc.length;
-  }
-  const value = view.state.doc.toString();
-  if (meta.closed && meta.emptyClosed && value === "") return 0;
-  const contentIndex = lineIndex - 1;
-  const lineNumber = Math.max(
-    1, Math.min(view.state.doc.lines, contentIndex + 1),
-  );
-  const docLine = view.state.doc.line(lineNumber);
-  const prefixLength = prefixFor(meta, contentIndex).length;
-  const ch = Math.max(
-    0,
-    Math.min(docLine.length, clamped - starts[lineIndex]! - prefixLength),
-  );
-  return docLine.from + ch;
-}
-
-function docToSource(meta: CodeMeta, source: string, view: EditorView, position: number): number {
-  const value = view.state.doc.toString();
-  const starts = lineStarts(source);
-  if (meta.closed && meta.emptyClosed && value === "") {
-    return Math.min(source.length, meta.rawOpenLine.length + 1);
-  }
-  const pos = Math.max(0, Math.min(view.state.doc.length, position));
-  const docLine = view.state.doc.lineAt(pos);
-  const ch = pos - docLine.from;
-  const rawIndex = Math.min(starts.length - 1, docLine.number);
-  const prefixLength = prefixFor(meta, docLine.number - 1).length;
-  return Math.min(
-    source.length,
-    starts[rawIndex]! + Math.min(docLine.length + prefixLength, prefixLength + ch),
-  );
-}
-
-class HiddenWidget extends WidgetType {
-  constructor(readonly text: string, readonly cls: string) { super(); }
-  eq(other: WidgetType): boolean {
-    return other instanceof HiddenWidget && other.text === this.text && other.cls === this.cls;
-  }
-
-  toDOM(): HTMLElement {
-    const span = document.createElement("span");
-    span.className = `ne-meta ${this.cls}`;
-    span.textContent = this.text;
-    return span;
-  }
-
-  ignoreEvent(): boolean { return true; }
-}
-
-function buildDecorations(state: EditorState, meta: CodeMeta): DecorationSet {
-  const value = state.doc.toString();
-  const emptyFence = meta.closed && meta.emptyClosed && value === "";
-  const ranges: Range<Decoration>[] = [];
-  for (let number = 1; number <= state.doc.lines; number += 1) {
-    const line = state.doc.line(number);
-    ranges.push(
-      Decoration.line({ attributes: { class: "CodeMirror-line" } }).range(line.from),
-    );
-    if (emptyFence) continue;
-    const prefix = prefixFor(meta, number - 1);
-    if (prefix) {
-      ranges.push(
-        Decoration.widget({
-          widget: new HiddenWidget(prefix, "ne-code-prefix"),
-          side: -1,
-        }).range(line.from),
-      );
-    }
-    const newline = meta.closed || number < state.doc.lines ||
-      (meta.unclosedTrailing && !value.endsWith("\n"));
-    if (newline) {
-      ranges.push(
-        Decoration.widget({
-          widget: new HiddenWidget("\n", "ne-code-newline"),
-          side: 1,
-        }).range(line.to),
-      );
-    }
-  }
-  let offset = 0;
-  for (const segment of highlightCodeSegments(value, meta.lang)) {
-    let cursor = 0;
-    while (cursor < segment.text.length) {
-      const newline = segment.text.indexOf("\n", cursor);
-      const end = newline < 0 ? segment.text.length : newline;
-      const length = end - cursor;
-      if (length > 0 && segment.className) {
-        ranges.push(
-          Decoration.mark({ class: segment.className }).range(
-            offset, offset + length,
-          ),
-        );
-      }
-      offset += length;
-      if (newline < 0) break;
-      offset += 1;
-      cursor = newline + 1;
-    }
-  }
-  return Decoration.set(ranges, true);
-}
-
-class SpacerMarker extends GutterMarker {
-  toDOM(): Node {
-    const span = document.createElement("span");
-    span.className = "ne-code-lineno-spacer";
-    span.style.visibility = "hidden";
-    span.style.width = "2ch";
-    return span;
-  }
-}
-
-class NumberMarker extends GutterMarker {
-  constructor(readonly number: string) { super(); }
-  eq(other: GutterMarker): boolean {
-    return other instanceof NumberMarker && other.number === this.number;
-  }
-
-  toDOM(): Node {
-    const span = document.createElement("span");
-    span.className = "CodeMirror-linenumber CodeMirror-gutter-elt";
-    span.setAttribute("data-line-number", this.number);
-    span.setAttribute("aria-hidden", "true");
-    return span;
-  }
-}
-
-function syncCompatClasses(wrapper: HTMLElement): void {
-  wrapper.querySelector(".cm-scroller")?.classList.add("CodeMirror-scroll");
-  const content = wrapper.querySelector(".cm-content");
-  content?.classList.add("CodeMirror-lines", "CodeMirror-code");
-  wrapper.querySelector(".cm-gutters")?.classList.add("CodeMirror-gutters");
+  configKey: string;
 }
 
 function indentCommand(direction: 1 | -1, indentSize: number): Command {
@@ -316,8 +83,21 @@ function indentCommand(direction: 1 | -1, indentSize: number): Command {
   };
 }
 
+
+function viewConfigKey(block: BlockNode, config: CodeEditorConfig): string {
+  return JSON.stringify([
+    block.source,
+    block.attrs.lang ?? "",
+    block.attrs.info ?? "",
+    config.lineNumbers ?? false,
+    config.lineWrap ?? false,
+    config.readOnly ?? false,
+  ]);
+}
+
 export class CodeEditorController {
-  private active: ActiveCode | null = null;
+  private active: CodeView | null = null;
+  private readonly previews = new Map<string, CodeView>();
 
   constructor(private readonly host: CodeEditorHost) {}
 
@@ -335,11 +115,11 @@ export class CodeEditorController {
   selection(): SourceSelection | null {
     const active = this.active;
     if (!active || !active.view.hasFocus) return null;
-    const block = active.meta;
+    const meta = active.meta;
     const source = active.lastSource;
     const range = active.view.state.selection.main;
-    const anchor = docToSource(block, source, active.view, range.anchor);
-    const head = docToSource(block, source, active.view, range.head);
+    const anchor = docToSource(meta, source, active.view, range.anchor);
+    const head = docToSource(meta, source, active.view, range.head);
     return { blockId: active.blockId, anchor, head };
   }
 
@@ -354,7 +134,7 @@ export class CodeEditorController {
       block.type !== "code" || block.source !== active.lastSource ||
       !active.wrapper.isConnected
     ) {
-      this.destroy();
+      this.destroyActive();
     }
   }
 
@@ -366,30 +146,84 @@ export class CodeEditorController {
     const active = this.active;
     if (active && selection?.blockId === active.blockId) {
       syncCompatClasses(active.wrapper);
-      return;
+    } else {
+      if (active) this.destroyActive();
+      if (selection) {
+        const block = doc.blocks.find((item) => item.id === selection.blockId);
+        if (block && block.type === "code" && !fenceHeaderParts(block.source)) {
+          const element = this.host.blockElement(block.id);
+          if (element && element.tagName === "PRE") {
+            const meta = readMeta(block);
+            if (meta) this.mount(block, element, meta, config, true);
+          }
+        }
+      }
     }
-    if (active) this.destroy();
-    if (!selection) return;
-    const block = doc.blocks.find((item) => item.id === selection.blockId);
-    if (!block || block.type !== "code" || fenceHeaderParts(block.source)) return;
-    const element = this.host.blockElement(block.id);
-    if (!element || element.tagName !== "PRE") return;
-    const meta = readMeta(block);
-    if (!meta) return;
-    this.mount(block, element, meta, config);
+    this.syncPreviews(doc, selection, config);
   }
 
-  private mount(block: BlockNode, element: HTMLElement, meta: CodeMeta, config: CodeEditorConfig): void {
+  private isCodeBlock(block: BlockNode): boolean {
+    return block.type === "code" && !fenceHeaderParts(block.source) &&
+      !isDiagramBlock(block) && !isMathFenceBlock(block);
+  }
+
+  private syncPreviews(
+    doc: DocumentModel,
+    selection: SourceSelection | null,
+    config: CodeEditorConfig,
+  ): void {
+    const wanted = new Map<string, BlockNode>();
+    for (const block of doc.blocks) {
+      if (!this.isCodeBlock(block) || selection?.blockId === block.id) continue;
+      wanted.set(block.id, block);
+    }
+    for (const [blockId, view] of Array.from(this.previews.entries())) {
+      const block = wanted.get(blockId);
+      if (
+        !block || view.element !== this.host.blockElement(blockId) ||
+        !view.wrapper.isConnected ||
+        view.lastSource !== block.source ||
+        view.configKey !== viewConfigKey(block, config)
+      ) {
+        this.destroyPreview(blockId);
+      }
+    }
+    for (const [blockId, block] of wanted) {
+      if (this.previews.has(blockId)) continue;
+      const element = this.host.blockElement(blockId);
+      if (!element || element.tagName !== "PRE") continue;
+      const meta = readMeta(block);
+      if (!meta) continue;
+      const view = this.mount(block, element, meta, config, false);
+      if (view) {
+        view.configKey = viewConfigKey(block, config);
+        this.previews.set(blockId, view);
+      }
+    }
+  }
+
+  private lineNumbersFor(block: BlockNode, element: HTMLElement, config: CodeEditorConfig): boolean {
+    const parsed = parseFenceNumberOptions(String(block.attrs.info ?? ""));
+    return Boolean(config.lineNumbers) || parsed.lineNumbers ||
+      element.classList.contains("md-fences-with-lineno") ||
+      isDiagramBlock(block) || isMathFenceBlock(block);
+  }
+
+  private mount(
+    block: BlockNode,
+    element: HTMLElement,
+    meta: CodeMeta,
+    config: CodeEditorConfig,
+    active: boolean,
+  ): CodeView | null {
     const old = element.querySelector<HTMLElement>(":scope > .CodeMirror");
-    if (!old) return;
+    if (!old) return null;
     const wrapper = document.createElement("div");
-    wrapper.className = "CodeMirror cm-s-inner cm-s-null-scroll CodeMirror-wrap CodeMirror-focused";
+    wrapper.className = `CodeMirror cm-s-inner cm-s-null-scroll CodeMirror-wrap${active ? " CodeMirror-focused" : ""}`;
     wrapper.setAttribute("contenteditable", "false");
     old.replaceWith(wrapper);
     const parsed = parseFenceNumberOptions(String(block.attrs.info ?? ""));
-    const lineNumbers = Boolean(config.lineNumbers) || parsed.lineNumbers ||
-      element.classList.contains("md-fences-with-lineno") ||
-      isDiagramBlock(block) || isMathFenceBlock(block);
+    const lineNumbers = this.lineNumbersFor(block, element, config);
     const firstLine = parsed.startFrom;
     const self = this;
     const decorationPlugin = ViewPlugin.fromClass(class {
@@ -403,70 +237,75 @@ export class CodeEditorController {
         }
       }
     }, { decorations: (plugin) => plugin.decorations });
+    const editable = active && !config.readOnly;
     const extensions = [
-      drawSelection(),
-      keymap.of(defaultKeymap),
-      highlightActiveLine(),
       EditorView.lineWrapping,
-      EditorState.readOnly.of(Boolean(config.readOnly)),
-      EditorView.editable.of(!config.readOnly),
+      EditorState.readOnly.of(!editable),
+      EditorView.editable.of(editable),
       EditorView.contentAttributes.of({
         class: "CodeMirror-lines CodeMirror-code",
         spellcheck: "false",
       }),
       decorationPlugin,
-      EditorView.updateListener.of((update) => {
-        self.onUpdate(meta, wrapper, update);
-      }),
-      Prec.highest(keymap.of([
-        { key: "ArrowUp", run: (view) => self.boundaryUp(view, meta.blockId) },
-        { key: "ArrowDown", run: (view) => self.boundaryDown(view, meta.blockId) },
-        { key: "ArrowLeft", run: (view) => {
-          const range = view.state.selection.main;
-          if (range.empty && range.head === 0) {
-            return self.host.leave(meta.blockId, "up");
-          }
-          return false;
-        } },
-        { key: "ArrowRight", run: (view) => {
-          const range = view.state.selection.main;
-          if (range.empty && range.head === view.state.doc.length) {
-            return self.host.leave(meta.blockId, "down");
-          }
-          return false;
-        } },
-        { key: "Backspace", run: (view) => {
-          const range = view.state.selection.main;
-          if (range.empty && range.head === 0) {
-            return self.host.backspaceAtStart(meta.blockId);
-          }
-          return false;
-        } },
-        { key: "Delete", run: (view) => {
-          if (view.state.doc.length > 0) return false;
-          return self.host.deleteEmpty(meta.blockId);
-        } },
-        { key: "PageUp", run: (view) => {
-          const range = view.state.selection.main;
-          if (view.state.doc.lineAt(range.head).number === 1) {
-            return self.host.leave(meta.blockId, "up");
-          }
-          return false;
-        } },
-        { key: "PageDown", run: (view) => {
-          const range = view.state.selection.main;
-          if (view.state.doc.lineAt(range.head).number === view.state.doc.lines) {
-            return self.host.leave(meta.blockId, "down");
-          }
-          return false;
-        } },
-        { key: "Tab", run: indentCommand(1, config.indentSize ?? 4) },
-        { key: "Shift-Tab", run: indentCommand(-1, config.indentSize ?? 4) },
-        { key: "Mod-z", run: () => { self.host.undo(); return true; } },
-        { key: "Mod-Shift-z", run: () => { self.host.redo(); return true; } },
-        { key: "Mod-y", run: () => { self.host.redo(); return true; } },
-      ])),
     ];
+    if (active) {
+      extensions.push(
+        drawSelection(),
+        keymap.of(defaultKeymap),
+        highlightActiveLine(),
+        EditorView.updateListener.of((update) => {
+          self.onUpdate(meta, wrapper, update);
+        }),
+        Prec.highest(keymap.of([
+          { key: "ArrowUp", run: (view) => self.boundaryUp(view, meta.blockId) },
+          { key: "ArrowDown", run: (view) => self.boundaryDown(view, meta.blockId) },
+          { key: "ArrowLeft", run: (view) => {
+            const range = view.state.selection.main;
+            if (range.empty && range.head === 0) {
+              return self.host.leave(meta.blockId, "up");
+            }
+            return false;
+          } },
+          { key: "ArrowRight", run: (view) => {
+            const range = view.state.selection.main;
+            if (range.empty && range.head === view.state.doc.length) {
+              return self.host.leave(meta.blockId, "down");
+            }
+            return false;
+          } },
+          { key: "Backspace", run: (view) => {
+            const range = view.state.selection.main;
+            if (range.empty && range.head === 0) {
+              return self.host.backspaceAtStart(meta.blockId);
+            }
+            return false;
+          } },
+          { key: "Delete", run: (view) => {
+            if (view.state.doc.length > 0) return false;
+            return self.host.deleteEmpty(meta.blockId);
+          } },
+          { key: "PageUp", run: (view) => {
+            const range = view.state.selection.main;
+            if (view.state.doc.lineAt(range.head).number === 1) {
+              return self.host.leave(meta.blockId, "up");
+            }
+            return false;
+          } },
+          { key: "PageDown", run: (view) => {
+            const range = view.state.selection.main;
+            if (view.state.doc.lineAt(range.head).number === view.state.doc.lines) {
+              return self.host.leave(meta.blockId, "down");
+            }
+            return false;
+          } },
+          { key: "Tab", run: indentCommand(1, config.indentSize ?? 4) },
+          { key: "Shift-Tab", run: indentCommand(-1, config.indentSize ?? 4) },
+          { key: "Mod-z", run: () => { self.host.undo(); return true; } },
+          { key: "Mod-Shift-z", run: () => { self.host.redo(); return true; } },
+          { key: "Mod-y", run: () => { self.host.redo(); return true; } },
+        ])),
+      );
+    }
     if (lineNumbers) {
       extensions.push(
         gutter({
@@ -480,7 +319,17 @@ export class CodeEditorController {
     }
     const state = EditorState.create({ doc: meta.value, extensions });
     const view = new EditorView({ state, parent: wrapper });
-    const active: ActiveCode = {
+    syncCompatClasses(wrapper);
+    if (!active) {
+      wrapper.addEventListener("mousedown", (event) => {
+        if (event.button !== 0) return;
+        const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
+        event.preventDefault();
+        event.stopPropagation();
+        this.host.select(block.id, docToSource(meta, block.source, view, pos ?? 0));
+      });
+    }
+    const mounted: CodeView = {
       blockId: meta.blockId,
       element,
       wrapper,
@@ -488,8 +337,10 @@ export class CodeEditorController {
       meta,
       lastSource: block.source,
       syncing: false,
+      configKey: "",
     };
-    this.active = active; syncCompatClasses(wrapper);
+    if (active) this.active = mounted;
+    return mounted;
   }
 
   private boundaryUp(view: EditorView, blockId: string): boolean {
@@ -553,13 +404,31 @@ export class CodeEditorController {
     return true;
   }
 
-  refresh(): void { this.active?.view.requestMeasure(); }
+  refresh(): void {
+    this.active?.view.requestMeasure();
+    for (const view of this.previews.values()) view.view.requestMeasure();
+  }
 
-  destroy(): void {
+  private destroyActive(): void {
     const active = this.active;
     if (!active) return;
     this.active = null;
     active.view.destroy();
     if (active.wrapper.isConnected) active.wrapper.remove();
+  }
+
+  private destroyPreview(blockId: string): void {
+    const view = this.previews.get(blockId);
+    if (!view) return;
+    this.previews.delete(blockId);
+    view.view.destroy();
+    if (view.wrapper.isConnected) view.wrapper.remove();
+  }
+
+  destroy(): void {
+    this.destroyActive();
+    for (const blockId of Array.from(this.previews.keys())) {
+      this.destroyPreview(blockId);
+    }
   }
 }

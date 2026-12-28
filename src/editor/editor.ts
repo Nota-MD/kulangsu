@@ -110,7 +110,7 @@ class EditorController implements EditorHandle {
       setDoc: (doc) => { this.doc = doc; }, snapshot: () => this.snapshot(), emitChange: () => this.emitChange(),
       applyCommandOutcome: (outcome) => this.applyCommandOutcome(outcome), renderSelection: (target) => { this.renderBlocks(target, false); },
       applySelection: (selection) => this.applySelection(selection), blockElement: (id) => this.blockElements.get(id) ?? null,
-      undo: () => { this.undo(); }, redo: () => { this.redo(); },
+      undo: () => { this.undo(); }, redo: () => { this.redo(); }, select: (blockId, offset) => { this.setSelection(blockId, offset, offset); },
     }); this.kp = new KpLayoutController({ root: this.root, enabled: () => this.settings.knuthPlass, composing: () => this.composing });
     this.review = new ReviewController({ root: this.root, sourceDoc: () => this.doc, documentDir: this.documentDir, imageRootUrl: this.imageRootUrl, imageRoots: this.imageRoots, smartRender: () => this.settings.smartRenderConfig() });
     this.root.setAttribute("contenteditable", "true");

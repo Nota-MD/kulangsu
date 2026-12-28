@@ -339,7 +339,7 @@ scenario("typora theme css applies natively via variables and selectors", async 
   assert.equal(styles.fenceBg, "rgb(10, 20, 30)");
   assert.equal(styles.fenceFont.includes("Courier New"), true);
   assert.equal(styles.fencePaddingLeft, "4px");
-  assert.equal(styles.cmLinesPaddingLeft, "4px");
+  assert.equal(styles.cmLinesPaddingLeft, "0px");
   assert.equal(styles.cmLinePaddingLeft, "4px");
   assert.equal(styles.keywordColor, "rgb(200, 100, 50)");
   assert.equal(styles.anchorColor, "rgb(88, 166, 255)");

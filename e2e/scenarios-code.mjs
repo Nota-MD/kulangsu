@@ -58,6 +58,55 @@ scenario("code fences highlight tokens while preserving source", async (page) =>
   assert.equal(edited.dom[0], edited.markdown);
 });
 
+scenario("inactive code fences mount real CodeMirror and activate on click", async (page) => {
+  const markdown = "```js\nconst x = 1;\n```\n\nafter";
+  await page.setMarkdown(markdown);
+  await page.setSelection(2, 0);
+  await tick(120);
+  const preview = await page.evaluate(`(() => {
+    const block = document.querySelector(".ne-block.ne-code");
+    const wrapper = block.querySelector(":scope > .CodeMirror");
+    const content = wrapper?.querySelector(".cm-content");
+    return {
+      wrapperClasses: wrapper?.className ?? "",
+      editor: Boolean(wrapper?.querySelector(".cm-editor")),
+      lines: block.querySelectorAll(".CodeMirror-line").length,
+      keyword: block.querySelector(".cm-keyword")?.textContent ?? "",
+      editable: content?.getAttribute("contenteditable") ?? "",
+      text: block.textContent,
+    };
+  })()`);
+  assert.equal(preview.editor, true);
+  assert.equal(preview.wrapperClasses.includes("CodeMirror-focused"), false);
+  assert.equal(preview.lines, 1);
+  assert.equal(preview.keyword, "const");
+  assert.equal(preview.editable, "false");
+  assert.equal(preview.text, "```js\nconst x = 1;\n```");
+
+  const point = await page.evaluate(`(() => {
+    const line = document.querySelector(".ne-block.ne-code .CodeMirror-line");
+    const rect = line.getBoundingClientRect();
+    return { x: rect.left + 18, y: rect.top + rect.height / 2 };
+  })()`);
+  await pointerClick(page, point);
+  await tick(120);
+  const active = await page.invariant("inactive code preview clicked");
+  assert.equal(active.blocks[0].id, active.selection.blockId);
+  const focused = await page.evaluate(`(() => {
+    const block = document.querySelector(".ne-block.ne-code");
+    const wrapper = block.querySelector(":scope > .CodeMirror");
+    return {
+      blockFocus: block.classList.contains("md-focus"),
+      wrapperFocus: wrapper?.classList.contains("CodeMirror-focused") ?? false,
+    };
+  })()`);
+  assert.equal(focused.blockFocus, true);
+  assert.equal(focused.wrapperFocus, true);
+  await page.typeChar("Z");
+  const typed = await page.invariant("preview click typing");
+  assert.ok(typed.markdown.includes("Z"));
+});
+
 scenario("code fence line numbers work globally and per fence", async (page) => {
   const markdown = "```js\nconst a = 1;\nconst b = 2;\nconst c = 3;\n```";
   await page.setMarkdown(markdown);

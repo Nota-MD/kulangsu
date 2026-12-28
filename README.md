@@ -86,8 +86,8 @@ import "@nota-md/kulangsu/editor.css";
   bullet and ordered list marks, and document audit API (`auditDocument`,
   `auditMarkdown`) for headings, links, images, footnotes, alerts and table
   row headers.
-- Code fences mount real CodeMirror 6 editors for the active block with a
-  static CodeMirror-compatible fallback for inactive blocks, highlighted by
+- Code fences all mount real CodeMirror 6 editors: inactive blocks use
+  read-only views and the active block uses an editable view, all highlighted by
   refractor using Typora `cm-*` token classes, VS Code language icons with an
   SVG square-initial fallback, code block line numbers with gutter, optional
   fence attributes such as `{.numberLines startFrom="10"}`, and the Typora

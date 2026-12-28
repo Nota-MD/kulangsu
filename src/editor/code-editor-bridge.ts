@@ -21,6 +21,7 @@ export interface CodeBridgeHost {
   renderSelection(selection: SourceSelection): void;
   applySelection(selection: SourceSelection): void;
   blockElement(id: string): HTMLElement | null;
+  select(blockId: string, offset: number): void;
   undo(): void;
   redo(): void;
 }
@@ -84,6 +85,7 @@ export function createCodeEditor(host: CodeBridgeHost): CodeEditorController {
     deleteEmpty,
     undo: host.undo,
     redo: host.redo,
+    select: host.select,
     changed,
     selected: (blockId, anchor, head) => {
       host.setLastSelection({ blockId, anchor, head });
