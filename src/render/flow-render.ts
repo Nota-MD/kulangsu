@@ -1,3 +1,4 @@
+import { setShadowContent } from "../styles/page-style.ts";
 interface FlowNode {
   id: string;
   kind: string;
@@ -344,7 +345,7 @@ function flowHtml(source: string): string {
 
 function paintFlow(host: HTMLElement, source: string): void {
   const shadow = host.shadowRoot ?? host.attachShadow({ mode: "open" });
-  shadow.innerHTML = `<style>${flowShadowStyle}</style>${flowHtml(source)}`;
+  setShadowContent(shadow, flowShadowStyle, flowHtml(source));
 }
 
 export function refreshFlowHosts(): void {
@@ -371,7 +372,7 @@ export function attachFlowHost(host: HTMLElement, source: string): void {
   const timer = pendingFlow.get(host);
   if (timer !== undefined) window.clearTimeout(timer);
   const shadow = host.shadowRoot ?? host.attachShadow({ mode: "open" });
-  shadow.innerHTML = `<style>${flowShadowStyle}</style>`;
+  setShadowContent(shadow, flowShadowStyle);
   const handle = window.setTimeout(() => {
     pendingFlow.delete(host);
     if (host.isConnected) paintFlow(host, source);

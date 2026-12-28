@@ -1,6 +1,7 @@
 import DOMPurify from "dompurify";
 import { resolveImageSrc, type ImageRoot } from "./root-url.ts";
 import { resolveImageLocation } from "./image-resolve.ts";
+import { styleWithNonce } from "../styles/page-style.ts";
 
 let cachedCssKey = "";
 let cachedCss = "";
@@ -227,10 +228,10 @@ function resolveMediaUrls(root: Element, options?: HtmlHostMediaOptions): void {
 
 function renderHost(host: HTMLElement, source: string, media?: HtmlHostMediaOptions): void {
   const shadow = host.shadowRoot ?? host.attachShadow({ mode: "open" });
+  const doc = host.ownerDocument;
   const rawOnly = host.getAttribute("data-raw-html") === "true";
   if (rawOnly) {
-    const doc = host.ownerDocument;
-    const style = doc.createElement("style");
+    const style = styleWithNonce(doc);
     style.textContent = `${baseStyle}\n${shadowDocumentCss()}`;
     const write = doc.createElement("div");
     write.id = "write";
@@ -243,9 +244,14 @@ function renderHost(host: HTMLElement, source: string, media?: HtmlHostMediaOpti
     return;
   }
   const safe = sanitizeHtml(source, host.classList.contains("ne-toc-host"));
-  shadow.innerHTML = `<style>${baseStyle}\n${shadowDocumentCss()}</style><div id="write" class="ne-shadow-html">${safe}</div>`;
-  const write = shadow.querySelector(".ne-shadow-html");
-  if (write) resolveMediaUrls(write, media);
+  const style = styleWithNonce(doc);
+  style.textContent = `${baseStyle}\n${shadowDocumentCss()}`;
+  const write = doc.createElement("div");
+  write.id = "write";
+  write.className = "ne-shadow-html";
+  write.innerHTML = safe;
+  shadow.replaceChildren(style, write);
+  resolveMediaUrls(write, media);
 }
 
 export function attachHtmlHost(

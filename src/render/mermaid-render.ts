@@ -1,3 +1,4 @@
+import { setShadowContent } from "../styles/page-style.ts";
 let mermaidReady: Promise<typeof import("mermaid").default> | null = null;
 let renderChain: Promise<unknown> = Promise.resolve();
 let renderSequence = 0;
@@ -159,7 +160,7 @@ export function refreshMermaidHosts(): void {
       pendingMermaid.delete(host);
     }
     const shadow = shadowFor(host);
-    shadow.innerHTML = `<style>${shadowStyle}</style><div class="ne-mermaid-loading">Rendering diagram...</div>`;
+    setShadowContent(shadow, shadowStyle, '<div class="ne-mermaid-loading">Rendering diagram...</div>');
     startMermaidRender(host, source, shadow);
   }
 }
@@ -172,7 +173,7 @@ function startMermaidRender(
   void renderMermaid(source).then((result) => {
     if (!host.isConnected) return;
     if (host.getAttribute("data-mermaid-source") !== source) return;
-    shadow.innerHTML = `<style>${shadowStyle}</style>${result.html}`;
+    setShadowContent(shadow, shadowStyle, result.html);
     if (result.error) host.setAttribute("data-mermaid-error", "true");
     else host.removeAttribute("data-mermaid-error");
   });
@@ -186,7 +187,7 @@ export function attachMermaidHost(host: HTMLElement, source: string): void {
   const pending = pendingMermaid.get(host);
   if (pending !== undefined) window.clearTimeout(pending);
   const shadow = shadowFor(host);
-  shadow.innerHTML = `<style>${shadowStyle}</style><div class="ne-mermaid-loading">Rendering diagram...</div>`;
+  setShadowContent(shadow, shadowStyle, '<div class="ne-mermaid-loading">Rendering diagram...</div>');
   if (cache.has(source)) {
     pendingMermaid.delete(host);
     startMermaidRender(host, source, shadow);

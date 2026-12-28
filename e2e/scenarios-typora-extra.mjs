@@ -148,6 +148,47 @@ scenario("inline html expands markers when the caret enters the token", async (p
   assert.equal(collapsed.overflow, "hidden");
 });
 
+scenario("runtime injected styles copy the page CSP nonce", async (page) => {
+  await reset(page);
+  await page.evaluate(`(() => {
+    const marker = document.createElement("script");
+    marker.setAttribute("nonce", "nonce-test");
+    marker.textContent = "";
+    document.head.append(marker);
+    window.__kulangsu.theme.applyCss(".ne-editor { color: inherit; }");
+    window.__kulangsu.theme.applyUser(".ne-editor { background: transparent; }");
+    const fence = String.fromCharCode(96).repeat(3);
+    const markdown = [
+      "Inline $x^2$.",
+      "",
+      "<div>html</div>",
+      "",
+      fence + "mermaid",
+      "graph LR",
+      "  A --> B",
+      fence,
+    ].join(String.fromCharCode(10));
+    window.__kulangsu.editor.setMarkdown(markdown);
+    window.__kulangsu.editor.showReview("changed");
+    return true;
+  })()`);
+  await tick(450);
+  const nonces = await page.evaluate(`(() => {
+    const read = (el) => el ? (el.nonce || el.getAttribute("nonce") || "") : "missing";
+    return {
+      theme: read(document.getElementById("kulangsu-theme-style")),
+      user: read(document.getElementById("kulangsu-user-style")),
+      review: read(document.getElementById("ne-review-style")),
+      math: read(document.querySelector(".ne-math-host")?.shadowRoot?.querySelector("style")),
+      html: read(document.querySelector(".ne-html-host")?.shadowRoot?.querySelector("style")),
+      mermaid: read(document.querySelector(".ne-mermaid-host")?.shadowRoot?.querySelector("style")),
+    };
+  })()`);
+  for (const name of ["theme", "user", "review", "math", "html", "mermaid"]) {
+    assert.equal(nonces[name], "nonce-test", `${name} style nonce`);
+  }
+});
+
 scenario("backward drag selection crosses inline math without breaking", async (page) => {
   await reset(page);
   const markdown = "Bold, italic, code, and $x^2$ render in the editor.";

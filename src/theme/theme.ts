@@ -2,19 +2,14 @@ import { invalidateThemeCssCache, refreshHtmlHosts } from "../render/html-render
 import { refreshMermaidHosts, resetMermaidCache } from "../render/mermaid-render.ts";
 import { refreshSequenceHosts } from "../render/sequence-render.ts";
 import { refreshFlowHosts } from "../render/flow-render.ts";
+import { ensurePageStyle } from "../styles/page-style.ts";
 
 const STYLE_ID = "kulangsu-theme-style";
 const LINK_ID = "kulangsu-theme-link";
 const USER_STYLE_ID = "kulangsu-user-style";
 
 function styleElement(): HTMLStyleElement {
-  const existing = document.getElementById(STYLE_ID);
-  if (existing instanceof HTMLStyleElement) return existing;
-  const style = document.createElement("style");
-  style.id = STYLE_ID;
-  style.setAttribute("data-kulangsu-theme", "true");
-  document.head.append(style);
-  return style;
+  return ensurePageStyle(document, STYLE_ID, { "data-kulangsu-theme": "true" });
 }
 
 function removeLink(): void {
@@ -26,13 +21,7 @@ function removeStyle(): void {
 }
 
 function userStyleElement(): HTMLStyleElement {
-  const existing = document.getElementById(USER_STYLE_ID);
-  if (existing instanceof HTMLStyleElement) return existing;
-  const style = document.createElement("style");
-  style.id = USER_STYLE_ID;
-  style.setAttribute("data-kulangsu-user-css", "true");
-  document.head.append(style);
-  return style;
+  return ensurePageStyle(document, USER_STYLE_ID, { "data-kulangsu-user-css": "true" });
 }
 
 function moveUserStyleToEnd(): void {

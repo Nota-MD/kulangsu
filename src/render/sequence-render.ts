@@ -1,3 +1,4 @@
+import { setShadowContent } from "../styles/page-style.ts";
 interface SeqMessage {
   kind: "message";
   from: string;
@@ -370,7 +371,7 @@ function paint(host: HTMLElement, source: string): void {
     sequenceCache.set(key, html);
   }
   const shadow = host.shadowRoot ?? host.attachShadow({ mode: "open" });
-  shadow.innerHTML = `<style>${shadowStyle}</style>${html}`;
+  setShadowContent(shadow, shadowStyle, html);
 }
 
 export function refreshSequenceHosts(): void {
@@ -399,7 +400,7 @@ export function attachSequenceHost(host: HTMLElement, source: string): void {
   const timer = pending.get(host);
   if (timer !== undefined) window.clearTimeout(timer);
   const shadow = host.shadowRoot ?? host.attachShadow({ mode: "open" });
-  shadow.innerHTML = `<style>${shadowStyle}</style>`;
+  setShadowContent(shadow, shadowStyle);
   const handle = window.setTimeout(() => {
     pending.delete(host);
     if (host.isConnected) paint(host, source);

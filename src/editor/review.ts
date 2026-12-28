@@ -9,6 +9,7 @@ import {
   type RenderContext,
 } from "../render/block-renderer.ts";
 import { diffBlockSteps, inlineDiff } from "./review-diff.ts";
+import { ensurePageStyle } from "../styles/page-style.ts";
 
 export type ReviewMode = "diff" | "result";
 
@@ -32,10 +33,8 @@ const ATOMIC_SELECTOR = [
 ].join(", ");
 
 function ensureReviewStyle(): void {
-  if (typeof document === "undefined" || document.getElementById(STYLE_ID)) return;
-  const style = document.createElement("style");
-  style.id = STYLE_ID;
-  style.setAttribute("data-ne-review", "true");
+  if (typeof document === "undefined") return;
+  const style = ensurePageStyle(document, STYLE_ID, { "data-ne-review": "true" });
   style.textContent = `
 .ne-review-active > :not(.ne-review-root) { display: none !important; }
 .ne-review-root { display: block; }
@@ -74,7 +73,6 @@ function ensureReviewStyle(): void {
   margin: 0;
 }
 `;
-  document.head.append(style);
 }
 
 interface VisibleEntry {
@@ -178,6 +176,7 @@ export class ReviewController {
   isActive(): boolean { return this.active; }
 
   show(proposedMarkdown: string, mode: ReviewMode = "diff"): void {
+    ensureReviewStyle();
     this.proposed = proposedMarkdown;
     this.mode = mode === "result" ? "result" : "diff";
     this.open();

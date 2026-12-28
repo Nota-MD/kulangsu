@@ -1,3 +1,4 @@
+import { setShadowContent } from "../styles/page-style.ts";
 import { mathjax } from "@mathjax/src/js/mathjax.js";
 import { liteAdaptor } from "@mathjax/src/js/adaptors/liteAdaptor.js";
 import { RegisterHTMLHandler } from "@mathjax/src/js/handlers/html.js";
@@ -228,7 +229,7 @@ function paintMathHost(host: HTMLElement, source: string, display: boolean): voi
   const shadow =
     host.shadowRoot ?? host.attachShadow({ mode: "open" });
   const result = renderMath(source, display);
-  shadow.innerHTML = `<style>${shadowStyle}</style>${result.html}`;
+  setShadowContent(shadow, shadowStyle, result.html);
   if (result.error) host.setAttribute("data-math-error", "true");
   else host.removeAttribute("data-math-error");
   host.dispatchEvent(new CustomEvent("ne-math-rendered", { bubbles: true, composed: true }));
@@ -290,7 +291,7 @@ export function attachMathHost(
     paintMathHost(host, source, display);
     return;
   }
-  shadow.innerHTML = `<style>${shadowStyle}</style>`;
+  setShadowContent(shadow, shadowStyle);
   const timer = window.setTimeout(() => {
     pendingMath.delete(host);
     if (!host.isConnected) return;
