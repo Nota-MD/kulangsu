@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 
 export function createExtraScenarios(api) {
   const {
-    execute, executeAsync, setMarkdown, setSelection, invariant, tick,
+    execute, executeAsync, setMarkdown, setSelection, invariant, tick, press,
+    typeText,
   } = api;
 
   const awaitScript = (promiseExpr) =>
@@ -485,6 +486,116 @@ export function createExtraScenarios(api) {
       assert.equal(start.offset, 0);
       assert.ok(start.height > 0);
       assert.equal(start.preview, true);
+    }],
+    ["code line numbers and empty code exit stay aligned in webkit", async () => {
+      await execute("window.__kulangsu.editor.setShowLineNumbers(true);");
+      await setMarkdown("```c\n#include <stdio.h>\n```");
+      await setSelection(0, 8);
+      await tick(160);
+      const metrics = await execute(`
+        const block = document.querySelector(".ne-block.ne-code");
+        const line = block.querySelector(".cm-line");
+        const number = block.querySelector(".CodeMirror-linenumber");
+        const lineRect = line.getBoundingClientRect();
+        const numberRect = number.getBoundingClientRect();
+        const cellRect = number.parentElement.getBoundingClientRect();
+        return {
+          lineHeight: lineRect.height,
+          numberHeight: numberRect.height,
+          lineTop: lineRect.top,
+          numberTop: numberRect.top,
+          numberWidth: numberRect.width,
+          cellWidth: cellRect.width,
+          align: getComputedStyle(number).textAlign,
+        };
+      `);
+      assert.equal(metrics.align, "right");
+      assert.ok(Math.abs(metrics.lineHeight - metrics.numberHeight) < 0.5);
+      assert.ok(Math.abs(metrics.lineTop - metrics.numberTop) < 0.5);
+      assert.ok(Math.abs(metrics.numberWidth - metrics.cellWidth) < 0.5);
+
+      await setMarkdown("```c\n```");
+      await setSelection(0, 5);
+      await tick(160);
+      const before = await execute(`
+        const block = document.querySelector(".ne-block.ne-code");
+        const line = block.querySelector(".cm-line");
+        const caret = block.querySelector(".ne-code-caret");
+        const lineRect = line.getBoundingClientRect();
+        return {
+          blockHeight: block.getBoundingClientRect().height,
+          lineHeight: lineRect.height,
+          lineTop: lineRect.top,
+          fontSize: Number.parseFloat(getComputedStyle(line).fontSize),
+          caretHeight: Number.parseFloat(caret?.style.height || "0"),
+          caretTop: caret ? lineRect.top + Number.parseFloat(caret.style.top || "0") : 0,
+          caretVisible: Boolean(caret?.classList.contains("ne-code-caret-visible")),
+        };
+      `);
+      const expected = Math.min(before.lineHeight, before.fontSize * 1.25);
+      assert.equal(before.caretVisible, true);
+      assert.ok(Math.abs(before.caretHeight - expected) < 0.6);
+      assert.ok(
+        Math.abs(before.caretTop - (before.lineTop + (before.lineHeight - before.caretHeight) / 2)) < 0.8,
+      );
+      await press("\uE007");
+      await tick(160);
+      const after = await execute(`
+        const block = document.querySelector(".ne-block.ne-code");
+        return {
+          markdown: window.__kulangsu.editor.getMarkdown(),
+          height: block.getBoundingClientRect().height,
+          focused: block.classList.contains("md-focus"),
+        };
+      `);
+      assert.equal(after.markdown, "```c\n```\n");
+      assert.equal(after.focused, false);
+      assert.ok(
+        Math.abs(after.height - before.blockHeight) < 0.5,
+        `code block height changed: ${before.blockHeight} -> ${after.height}`,
+      );
+      await execute("window.__kulangsu.editor.setShowLineNumbers(false);");
+    }],
+    ["code caret follows input and math arrows stay inside in webkit", async () => {
+      await setMarkdown("```c\n```");
+      await setSelection(0, 5);
+      await tick(160);
+      const caretLeft = () => execute(`
+        const caret = document.querySelector(".ne-code .ne-code-caret");
+        return Number.parseFloat(caret?.style.left || "0");
+      `);
+      const start = await caretLeft();
+      await typeText("xy");
+      await tick(160);
+      const typed = await caretLeft();
+      assert.ok(typed > start + 10, `webkit code caret did not move: ${start} -> ${typed}`);
+      await press("\uE012");
+      await tick(120);
+      const moved = await caretLeft();
+      assert.ok(moved < typed - 2, `webkit code caret did not follow left: ${typed} -> ${moved}`);
+
+      await setMarkdown("before\n\n$$\nx+y\n$$\n\nafter");
+      await setSelection(2, 3);
+      await tick(120);
+      const mathState = () => execute(`
+        const block = document.querySelector(".ne-block.ne-math");
+        return {
+          selection: window.__kulangsu.editor.getSelection(),
+          editing: block?.classList.contains("md-rawblock-on-edit") ?? false,
+          id: block?.getAttribute("data-block-id") || "",
+        };
+      `);
+      let state = await mathState();
+      assert.equal(state.editing, true);
+      assert.equal(state.selection.anchor, 3);
+      for (const key of ["\uE013", "\uE015", "\uE012"]) {
+        await press(key);
+        await tick(100);
+        state = await mathState();
+        assert.equal(state.editing, true, `webkit math exited on ${key}`);
+        assert.equal(state.selection.blockId, state.id);
+        assert.equal(state.selection.anchor, 3);
+      }
     }],
   ];
 }

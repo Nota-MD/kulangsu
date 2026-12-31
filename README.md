@@ -94,10 +94,14 @@ import "@nota-md/kulangsu/editor.css";
   language pill/picker with a broad language list and remembered language
   (`autoCodeLanguage`). Language-typed fences trigger the picker.
 - Code editing: real Tab insertion, Tab/Shift+Tab and Shift+[ line
-  indentation, auto-indent command, code line wrap option with horizontal
-  scroll, configurable code indent width, default code language, prefix-aware
-  nested fences and copy code content, with CodeMirror 6 source sync,
-  selection mapping and undo/redo integration.
+  indentation, auto-indent command, Typora-like bracket/quote pairing, smart
+  Enter indentation with closing-bracket splitting, empty-last-line exit, HTML
+  tag completion, code line wrap option with horizontal scroll, configurable
+  code indent width, default code language, prefix-aware nested fences and copy
+  code content, with CodeMirror 6 source sync, selection mapping and undo/redo
+  integration. Theme image margins and line heights cannot distort CodeMirror
+  line boxes or gutter alignment; right-aligned line numbers share the exact
+  code line box, and code editors draw a unified font-proportional caret.
 - Knuth-Plass paragraph layout: TeX82-style box/glue/penalty/discretionary
   items, glue stretch orders, exact badness rounding, fitness classes,
   demerits, tolerance/pretolerance/emergency passes, looseness, forced breaks,

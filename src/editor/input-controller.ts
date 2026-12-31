@@ -1,5 +1,6 @@
 import { findBlock } from "../model/document.ts";
 import { isRawBlockType } from "../model/block-types.ts";
+import { fenceHeaderParts } from "../model/markers.ts";
 import type { DocumentModel, SourceSelection } from "../model/types.ts";
 import { languageInputFromEvent } from "./code-language.ts";
 import { currentBlockSelection } from "./dom-selection.ts";
@@ -125,12 +126,14 @@ export class InputController {
     const same = domSelection?.blockId === blockId ? domSelection : null;
     const anchor = same ? same.anchor : lastSelection?.anchor ?? newSource.length;
     const head = same ? same.head : anchor;
+    const pendingFenceHeader = block.type === "code" &&
+      fenceHeaderParts(block.source) !== null;
     this.host.applySourceChange(
       blockId,
       newSource,
       anchor,
       head,
-      isRawBlockType(block.type),
+      isRawBlockType(block.type) && !pendingFenceHeader,
     );
     this.emoji.update();
   }

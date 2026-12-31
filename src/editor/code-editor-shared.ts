@@ -154,6 +154,18 @@ class HiddenWidget extends WidgetType {
     return span;
   }
 
+  coordsAt(dom: HTMLElement, _pos: number, _side: number): {
+    left: number; right: number; top: number; bottom: number;
+  } | null {
+    if (this.cls !== "ne-code-newline") return null;
+    const line = dom.closest<HTMLElement>(".cm-line");
+    if (!line) return null;
+    if ((line.textContent ?? "").replace(/\n/g, "") !== "") return null;
+    const rect = line.getBoundingClientRect();
+    const left = rect.left + (Number.parseFloat(getComputedStyle(line).paddingLeft) || 0);
+    return { left, right: left, top: rect.top, bottom: rect.bottom };
+  }
+
   ignoreEvent(): boolean { return true; }
 }
 
@@ -166,7 +178,15 @@ export function buildDecorations(state: EditorState, meta: CodeMeta): Decoration
     ranges.push(
       Decoration.line({ attributes: { class: "CodeMirror-line" } }).range(line.from),
     );
-    if (emptyFence) continue;
+    if (emptyFence) {
+      ranges.push(
+        Decoration.widget({
+          widget: new HiddenWidget("", "ne-code-newline"),
+          side: 1,
+        }).range(line.to),
+      );
+      continue;
+    }
     const prefix = prefixFor(meta, number - 1);
     if (prefix) {
       ranges.push(
@@ -211,11 +231,12 @@ export function buildDecorations(state: EditorState, meta: CodeMeta): Decoration
 }
 
 export class SpacerMarker extends GutterMarker {
+  constructor(readonly width = "2ch") { super(); }
   toDOM(): Node {
     const span = document.createElement("span");
     span.className = "ne-code-lineno-spacer";
     span.style.visibility = "hidden";
-    span.style.width = "2ch";
+    span.style.width = this.width;
     return span;
   }
 }

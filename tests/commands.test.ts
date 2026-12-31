@@ -13,6 +13,7 @@ import {
 } from "../src/editor/block-commands.ts";
 import { parseDocument } from "../src/parse/block-parser.ts";
 import { deleteForward } from "../src/editor/delete-commands.ts";
+import { mathHorizontalBoundary } from "../src/editor/navigation-commands.ts";
 
 function docFrom(markdown: string, seed = 1) {
   resetBlockIds(seed);
@@ -357,6 +358,15 @@ test("verticalNavigation honors soft lines and code fences", () => {
     anchor: 0,
     head: 0,
   });
+});
+
+test("mathHorizontalBoundary keeps arrows inside math fence content", () => {
+  const doc = docFrom("$$\nx+y\n$$");
+  const block = doc.blocks[0]!;
+  assert.equal(mathHorizontalBoundary(block, 3, "ArrowLeft"), 3);
+  assert.equal(mathHorizontalBoundary(block, 4, "ArrowLeft"), null);
+  assert.equal(mathHorizontalBoundary(block, 5, "ArrowRight"), null);
+  assert.equal(mathHorizontalBoundary(block, 6, "ArrowRight"), 6);
 });
 
 test("toggleTask flips checkbox source and attrs", () => {

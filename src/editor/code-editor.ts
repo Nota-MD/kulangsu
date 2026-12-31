@@ -8,6 +8,8 @@ import { fenceHeaderParts } from "../model/markers.ts";
 import { isDiagramBlock, isMathFenceBlock } from "../model/block-types.ts";
 import type { BlockNode, DocumentModel, SourceSelection } from "../model/types.ts";
 import { parseFenceNumberOptions } from "../render/code-highlight.ts";
+import { codeInputExtensions } from "./code-editor-input.ts";
+import { codeCaretExtension } from "./code-caret.ts";
 import {
   NumberMarker, SpacerMarker, buildDecorations, docToSource, readMeta,
   reconstructSource, sourceToDoc, syncCompatClasses, type CodeMeta,
@@ -25,6 +27,7 @@ export interface CodeEditorHost {
   leave(blockId: string, direction: "up" | "down"): boolean;
   backspaceAtStart(blockId: string): boolean;
   deleteEmpty(blockId: string): boolean;
+  exitTail(blockId: string): boolean;
   undo(): void;
   redo(): void;
   select(blockId: string, offset: number): void;
@@ -238,7 +241,7 @@ export class CodeEditorController {
       }
     }, { decorations: (plugin) => plugin.decorations });
     const editable = active && !config.readOnly;
-    const extensions = [
+    const stayInside = isMathFenceBlock(block); const extensions = [
       EditorView.lineWrapping,
       EditorState.readOnly.of(!editable),
       EditorView.editable.of(editable),
@@ -249,19 +252,28 @@ export class CodeEditorController {
       decorationPlugin,
     ];
     if (active) {
+      const indentText = "\t";
       extensions.push(
         drawSelection(),
+        codeCaretExtension(),
+        codeInputExtensions({
+          language: meta.lang,
+          indentText,
+          tabSize: config.indentSize ?? 4,
+          exitTail: () => self.host.exitTail(meta.blockId),
+        }),
         keymap.of(defaultKeymap),
         highlightActiveLine(),
         EditorView.updateListener.of((update) => {
           self.onUpdate(meta, wrapper, update);
         }),
         Prec.highest(keymap.of([
-          { key: "ArrowUp", run: (view) => self.boundaryUp(view, meta.blockId) },
-          { key: "ArrowDown", run: (view) => self.boundaryDown(view, meta.blockId) },
+          { key: "ArrowUp", run: (view) => self.boundaryUp(view, meta.blockId, stayInside) },
+          { key: "ArrowDown", run: (view) => self.boundaryDown(view, meta.blockId, stayInside) },
           { key: "ArrowLeft", run: (view) => {
             const range = view.state.selection.main;
             if (range.empty && range.head === 0) {
+              if (stayInside) return true;
               return self.host.leave(meta.blockId, "up");
             }
             return false;
@@ -269,6 +281,7 @@ export class CodeEditorController {
           { key: "ArrowRight", run: (view) => {
             const range = view.state.selection.main;
             if (range.empty && range.head === view.state.doc.length) {
+              if (stayInside) return true;
               return self.host.leave(meta.blockId, "down");
             }
             return false;
@@ -307,12 +320,15 @@ export class CodeEditorController {
       );
     }
     if (lineNumbers) {
+      const codeLines = meta.value === "" ? 1 : meta.value.split("\n").length;
+      const digits = String(firstLine + codeLines - 1).length;
+      const spacerWidth = `${Math.max(2, digits + 1)}ch`;
       extensions.push(
         gutter({
           class: "CodeMirror-gutter CodeMirror-linenumbers",
           lineMarker: (view, line) =>
             new NumberMarker(String(firstLine + view.state.doc.lineAt(line.from).number - 1)),
-          initialSpacer: () => new SpacerMarker(),
+          initialSpacer: () => new SpacerMarker(spacerWidth),
           lineMarkerChange: () => true,
         }),
       );
@@ -343,19 +359,21 @@ export class CodeEditorController {
     return mounted;
   }
 
-  private boundaryUp(view: EditorView, blockId: string): boolean {
+  private boundaryUp(view: EditorView, blockId: string, stayInside = false): boolean {
     const range = view.state.selection.main;
     if (!range.empty) return false;
     if (view.state.doc.lineAt(range.head).number !== 1) return false;
+    if (stayInside) return true;
     return this.host.leave(blockId, "up");
   }
 
-  private boundaryDown(view: EditorView, blockId: string): boolean {
+  private boundaryDown(view: EditorView, blockId: string, stayInside = false): boolean {
     const range = view.state.selection.main;
     if (!range.empty) return false;
     if (view.state.doc.lineAt(range.head).number !== view.state.doc.lines) {
       return false;
     }
+    if (stayInside) return true;
     return this.host.leave(blockId, "down");
   }
 

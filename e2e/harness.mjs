@@ -167,6 +167,11 @@ const KEY_MAP = new Map([
   ["\"", { code: "Quote", keyCode: 222 }],
   ["'", { code: "Quote", keyCode: 222 }],
   ["\\", { code: "Backslash", keyCode: 220 }],
+  ["{", { code: "BracketLeft", keyCode: 219 }],
+  ["}", { code: "BracketRight", keyCode: 221 }],
+  ["<", { code: "Comma", keyCode: 188 }],
+  [">", { code: "Period", keyCode: 190 }],
+  ["/", { code: "Slash", keyCode: 191 }],
 ]);
 
 function keyInfo(char) {

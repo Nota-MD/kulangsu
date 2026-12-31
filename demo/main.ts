@@ -20,6 +20,7 @@ declare global {
   interface Window {
     __kulangsu?: {
       editor: ReturnType<typeof createEditor>;
+      createEditor: typeof createEditor;
       theme: {
         applyCss: typeof applyThemeCss;
         applyUrl: typeof applyThemeUrl;
@@ -220,6 +221,7 @@ const editor = createEditor({
 
 window.__kulangsu = {
   editor,
+  createEditor,
   theme: {
     applyCss: applyThemeCss,
     applyUrl: applyThemeUrl,

@@ -6,7 +6,7 @@ import type { CommandOutcome } from "./block-commands.ts";
 import { refreshActiveCodePreview } from "../render/active-blocks.ts";
 import { syncPreviewPanelLayout } from "../render/preview-layout.ts";
 import { CodeEditorController, type CodeEditorHost } from "./code-editor.ts";
-import { deleteForward, rawBlockBackspace } from "./delete-commands.ts";
+import { deleteForward, finishRawBlock, rawBlockBackspace } from "./delete-commands.ts";
 
 export interface CodeBridgeHost {
   codeEditor(): CodeEditorController;
@@ -61,6 +61,13 @@ export function createCodeEditor(host: CodeBridgeHost): CodeEditorController {
     host.applyCommandOutcome(outcome);
     return true;
   };
+  const exitTail = (blockId: string): boolean => {
+    if (!host.doc().blocks.some((item) => item.id === blockId)) return false;
+    const outcome = finishRawBlock(host.doc(), blockId);
+    if (!outcome) return false;
+    host.applyCommandOutcome(outcome);
+    return true;
+  };
   const changed = (
     blockId: string, newSource: string, anchor: number, head: number,
   ): void => {
@@ -83,6 +90,7 @@ export function createCodeEditor(host: CodeBridgeHost): CodeEditorController {
     leave,
     backspaceAtStart: backspace,
     deleteEmpty,
+    exitTail,
     undo: host.undo,
     redo: host.redo,
     select: host.select,

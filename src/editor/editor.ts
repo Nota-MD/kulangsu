@@ -57,13 +57,13 @@ class EditorController implements EditorHandle {
   private restoringSelection = false; private treeKey = ""; private selectionTimer = 0; private showLineNumbers = false; private dragSelecting = false; private dragPending = false;
   private settings: EditorSettings; private readonly applyDocumentSettings: boolean;
   private readonly codeLanguage: CodeLanguageController;
-  private readonly input: InputController; private readonly owner = Symbol("editor"); private readonly compositionSettler: CompositionSettler;
+  private readonly input: InputController; private readonly owner = Symbol("editor"); private readonly compositionSettler: CompositionSettler; private readonly rootAttrs = new Map<string, string | null>();
   private readonly imageLoadStore: ImageLoadStore = createImageLoadStore();
   private readonly documentDir?: string; private readonly imageRootUrl?: string; private readonly imageRoots?: ImageRoot[];
   private readonly onImageContextMenu?: (menu: ImageMenuRequest) => void; private imageCacheBust?: number;
   private readonly codeEditor: CodeEditorController; private readonly kp: KpLayoutController; private readonly review: ReviewController;
   constructor(options: EditorOptions) {
-    this.root = options.root; this.host = options.host ?? {};
+    this.root = options.root; this.host = options.host ?? {}; for (const name of ["id", "contenteditable", "spellcheck", "data-focus-scope"]) this.rootAttrs.set(name, this.root.getAttribute(name));
     this.onChange = options.onChange;
     this.showLineNumbers = Boolean(options.showLineNumbers);
     this.documentDir = options.documentDir ?? this.host.documentDir;
@@ -256,7 +256,7 @@ class EditorController implements EditorHandle {
     this.compositionSettler.cancel(); this.clearSelectionTimer();
     this.codeLanguage.destroy(); this.input.destroy();
     for (const cleanup of this.cleanups.splice(0)) cleanup();
-    if (rootOwners.get(this.root) === this.owner) { rootOwners.delete(this.root); this.root.replaceChildren(); this.root.classList.remove("ne-editor"); }
+    if (rootOwners.get(this.root) === this.owner) { rootOwners.delete(this.root); this.root.replaceChildren(); this.root.classList.remove("ne-editor", "fences-no-line-wrapping", "ne-ignore-line-breaks", "ne-collapse-whitespace", "ne-focus-mode", "ne-first-line-indent"); this.root.style.removeProperty("--ne-code-indent"); for (const [name, value] of this.rootAttrs) { if (value === null) this.root.removeAttribute(name); else this.root.setAttribute(name, value); } }
     for (const element of this.blockElements.values()) releasePreviewPanelLayout(element);
     this.blockElements.clear();
     this.renderedKeys.clear();

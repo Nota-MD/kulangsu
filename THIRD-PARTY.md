@@ -16,6 +16,11 @@ direct dependencies and records the boundary for behavior references.
 
 | Package | Version | License | Project |
 |---|---:|---|---|
+| @codemirror/autocomplete | 6.20.4 | MIT | https://github.com/codemirror/autocomplete |
+| @codemirror/commands | 6.11.2 | MIT | https://github.com/codemirror/commands |
+| @codemirror/language | 6.13.1 | MIT | https://github.com/codemirror/language |
+| @codemirror/state | 6.7.6 | MIT | https://github.com/codemirror/state |
+| @codemirror/view | 6.44.3 | MIT | https://github.com/codemirror/view |
 | @iconify-json/vscode-icons | 1.2.110 | MIT | https://icon-sets.iconify.design/vscode-icons/ |
 | @mathjax/src | 4.1.3 | Apache-2.0 | https://github.com/mathjax/Mathjax-src |
 | @react-pdf/hyphenate | 0.1.1 | MIT | https://github.com/diegomura/react-pdf |

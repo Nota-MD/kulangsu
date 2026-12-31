@@ -20,6 +20,7 @@ import {
   toggleTaskBlock,
 } from "./paragraph-commands.ts";
 import { moveLinesCommand } from "./extra-commands.ts";
+import { mathHorizontalBoundary } from "./navigation-commands.ts";
 import {
   deleteWordCommand, selectLineCommand, selectSentenceCommand,
   selectWordCommand,
@@ -340,10 +341,23 @@ export function handleKeyDown(
     );
     if (target) {
       event.preventDefault();
+      if (block.type === "math" &&
+        (target.blockId !== block.id || target.anchor === selection.anchor)) return;
       host.renderSelection(target);
       host.applySelection(target);
     }
     return;
+  }
+  if (block.type === "math" && !event.shiftKey && selection.anchor === selection.head) {
+    const edge = event.key === "ArrowLeft" || event.key === "ArrowRight"
+      ? mathHorizontalBoundary(block, selection.anchor, event.key) : null;
+    if (edge !== null) {
+      event.preventDefault();
+      if (selection.anchor !== edge) {
+        host.applySelection({ blockId: block.id, anchor: edge, head: edge });
+      }
+      return;
+    }
   }
   if (event.key === "Enter") {
     event.preventDefault();

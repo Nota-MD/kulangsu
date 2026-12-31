@@ -111,6 +111,26 @@ function targetOffset(
   return Math.min(lineEnd, lineStart + Math.max(0, column));
 }
 
+function mathFenceContentRange(source: string): { start: number; end: number } {
+  const openEnd = source.indexOf("\n");
+  if (openEnd < 0) return { start: 0, end: source.length };
+  const closeStart = source.lastIndexOf("\n");
+  return closeStart <= openEnd
+    ? { start: openEnd + 1, end: openEnd + 1 }
+    : { start: openEnd + 1, end: closeStart };
+}
+
+export function mathHorizontalBoundary(
+  block: BlockNode,
+  offset: number,
+  key: string,
+): number | null {
+  const range = mathFenceContentRange(block.source);
+  if (key === "ArrowLeft" && offset <= range.start) return range.start;
+  if (key === "ArrowRight" && offset >= range.end) return range.end;
+  return null;
+}
+
 export function verticalNavigation(
   doc: DocumentModel,
   blockId: string,

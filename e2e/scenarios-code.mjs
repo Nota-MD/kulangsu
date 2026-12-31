@@ -123,12 +123,23 @@ scenario("code fence line numbers work globally and per fence", async (page) => 
     const block = document.querySelector(".ne-block.ne-code");
     const numbers = Array.from(block.querySelectorAll(".CodeMirror-linenumber"));
     const first = numbers[0];
+    const firstLine = block.querySelector(".cm-line");
+    const firstBox = firstLine?.getBoundingClientRect();
+    const firstRect = first?.getBoundingClientRect();
+    const cellRect = first?.parentElement?.getBoundingClientRect();
     return {
       classes: block.className,
       values: numbers.map((item) => item.getAttribute("data-line-number")),
       lines: block.querySelectorAll(".CodeMirror-line").length,
       pseudo: first ? getComputedStyle(first, "::before").content : "",
       gutterBorder: getComputedStyle(block.querySelector(".CodeMirror-gutters")).borderRight,
+      numberAlign: first ? getComputedStyle(first).textAlign : "",
+      numberWidth: firstRect?.width ?? 0,
+      cellWidth: cellRect?.width ?? 0,
+      lineTop: firstBox?.top ?? 0,
+      numberTop: firstRect?.top ?? 0,
+      lineHeight: firstBox?.height ?? 0,
+      numberHeight: firstRect?.height ?? 0,
     };
   })()`);
   assert.equal(globalInfo.classes.includes("md-fences-with-lineno"), true);
@@ -136,6 +147,17 @@ scenario("code fence line numbers work globally and per fence", async (page) => 
   assert.equal(globalInfo.lines, 3);
   assert.equal(globalInfo.pseudo.includes("1"), true);
   assert.equal(globalInfo.gutterBorder, "1px solid rgb(221, 221, 221)");
+  assert.equal(globalInfo.numberAlign, "right");
+  assert.ok(globalInfo.numberWidth > 0);
+  assert.ok(
+    Math.abs(globalInfo.numberWidth - globalInfo.cellWidth) < 0.5,
+    `line number must fill gutter cell: ${JSON.stringify(globalInfo)}`,
+  );
+  assert.ok(
+    Math.abs(globalInfo.lineTop - globalInfo.numberTop) < 0.5 &&
+      Math.abs(globalInfo.lineHeight - globalInfo.numberHeight) < 0.5,
+    `line number must match code line box: ${JSON.stringify(globalInfo)}`,
+  );
 
   await page.evaluate(`window.__kulangsu.editor.setShowLineNumbers(false)`);
   await tick(50);
@@ -500,6 +522,353 @@ scenario("typing a fence header shows the code language picker", async (page) =>
   assert.equal(fallback.hasInitial, true);
   assert.equal(fallback.fixedColor, true);
   assert.equal(fallback.text, "");
+});
+
+scenario("code editor pairs brackets and smart-enters like Typora", async (page) => {
+  await page.setMarkdown("```js\n\n```");
+  await page.setSelection(0, 6);
+  await page.typeChar("(");
+  let current = await page.invariant("auto pair open paren");
+  assert.equal(current.markdown, "```js\n()\n```");
+  assert.equal(current.selection.anchor, 7);
+  await page.typeChar(")");
+  current = await page.invariant("skip paired close paren");
+  assert.equal(current.markdown, "```js\n()\n```");
+  assert.equal(current.selection.anchor, 8);
+
+  await page.setMarkdown("```js\n\n```");
+  await page.setSelection(0, 6);
+  await page.typeChar("{");
+  current = await page.invariant("auto pair braces");
+  assert.equal(current.markdown, "```js\n{}\n```");
+  await page.pressKey("Enter", "Enter", 13);
+  current = await page.invariant("smart enter inside braces");
+  assert.equal(current.markdown, "```js\n{\n\t\n}\n```");
+  assert.equal(current.selection.anchor, 9);
+
+  await page.setMarkdown("```js\n\n```");
+  await page.setSelection(0, 6);
+  await page.typeChar("\"");
+  current = await page.invariant("auto pair quotes");
+  assert.equal(current.markdown, "```js\n\"\"\n```");
+  assert.equal(current.selection.anchor, 7);
+
+  await page.setMarkdown("```js\nif (x) {\n```");
+  await page.setSelection(0, 14);
+  await page.pressKey("Enter", "Enter", 13);
+  current = await page.invariant("smart enter indent");
+  assert.equal(current.markdown, "```js\nif (x) {\n\t\n```");
+});
+
+scenario("html code fences complete tags like Typora", async (page) => {
+  await page.setMarkdown("```html\n\n```");
+  await page.setSelection(0, 8);
+  for (const char of "<span>") await page.typeChar(char);
+  let current = await page.invariant("inline html tag completion");
+  assert.equal(current.markdown, "```html\n<span></span>\n```");
+  assert.equal(current.selection.anchor, 14);
+
+  await page.setMarkdown("```html\n\n```");
+  await page.setSelection(0, 8);
+  for (const char of "<div>") await page.typeChar(char);
+  current = await page.invariant("block html tag completion");
+  assert.equal(current.markdown, "```html\n<div>\n\t\n</div>\n```");
+  assert.equal(current.selection.anchor, 15);
+
+  await page.setMarkdown("```html\n\n```");
+  await page.setSelection(0, 8);
+  for (const char of "<img/") await page.typeChar(char);
+  current = await page.invariant("void html self close");
+  assert.equal(current.markdown, "```html\n<img/>\n```");
+  assert.equal(current.selection.anchor, 14);
+});
+
+scenario("code caret follows typing and arrow keys", async (page) => {
+  await page.setMarkdown("```c\n```");
+  await page.setSelection(0, 4);
+  await tick(80);
+  const caretLeft = () => page.evaluate(
+    `Number.parseFloat(document.querySelector(".ne-code .ne-code-caret")?.style.left ?? "0")`,
+  );
+  const start = await caretLeft();
+  for (const char of "xy(z=1)") await page.typeChar(char);
+  await tick(80);
+  const typed = await caretLeft();
+  assert.ok(typed > start + 20, `code caret did not follow typing: ${start} -> ${typed}`);
+  await page.pressKey("ArrowLeft", "ArrowLeft", 37);
+  await tick(80);
+  const moved = await caretLeft();
+  assert.ok(moved < typed - 2, `code caret did not follow ArrowLeft: ${typed} -> ${moved}`);
+  await page.pressKey("Home", "Home", 36);
+  await tick(80);
+  const home = await caretLeft();
+  assert.ok(home < moved - 10, `code caret did not follow Home: ${moved} -> ${home}`);
+});
+
+scenario("math block arrows stay inside while editing", async (page) => {
+  const markdown = "before\n\n$$\nx+y\n$$\n\nafter";
+  await page.setMarkdown(markdown);
+  const paragraph = await page.evaluate(`(() => {
+    const blocks = document.querySelectorAll(".ne-block.ne-paragraph");
+    const rect = blocks[blocks.length - 1].getBoundingClientRect();
+    return { x: rect.x + 10, y: rect.y + rect.height / 2 };
+  })()`);
+  await pointerClick(page, paragraph);
+  await tick(80);
+  const preview = await page.evaluate(`(() => {
+    const rect = document.querySelector(".ne-block.ne-math .ne-math-host").getBoundingClientRect();
+    return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+  })()`);
+  await pointerClick(page, preview);
+  await tick(80);
+  const editor = () => page.evaluate(`(() => {
+    const block = document.querySelector(".ne-block.ne-math");
+    return {
+      selection: window.__kulangsu.editor.getSelection(),
+      editing: block?.classList.contains("md-rawblock-on-edit") ?? false,
+      mathId: block?.getAttribute("data-block-id") ?? "",
+    };
+  })()`);
+  let state = await editor();
+  assert.equal(state.editing, true);
+  assert.equal(state.selection.blockId, state.mathId);
+  assert.equal(state.selection.anchor, 3);
+  for (const [key, code] of [
+    ["ArrowUp", 38], ["ArrowDown", 40], ["ArrowLeft", 37],
+  ]) {
+    await page.pressKey(key, key, code);
+    await tick(60);
+    state = await editor();
+    assert.equal(state.editing, true, `math exited on ${key}`);
+    assert.equal(state.selection.blockId, state.mathId, `math switched block on ${key}`);
+    assert.equal(state.selection.anchor, 3, `math caret moved out on ${key}`);
+  }
+  await page.typeChar("z");
+  await tick(60);
+  state = await editor();
+  assert.equal(await page.evaluate(`window.__kulangsu.editor.getMarkdown()`), markdown.replace("x+y", "zx+y"));
+  for (const [key, code] of [
+    ["ArrowRight", 39], ["ArrowRight", 39], ["ArrowRight", 39],
+    ["ArrowRight", 39], ["ArrowRight", 39], ["ArrowRight", 39],
+  ]) {
+    await page.pressKey(key, key, code);
+    await tick(60);
+    state = await editor();
+    assert.equal(state.editing, true, `math exited on repeated ${key}`);
+    assert.equal(state.selection.blockId, state.mathId);
+  }
+  assert.equal(state.selection.anchor, 7);
+});
+
+scenario("math fence arrows stay inside while editing", async (page) => {
+  const markdown = "before\n\n```math\nx+y\n```\n\nafter";
+  await page.setMarkdown(markdown);
+  await page.setSelection(2, 9);
+  await tick(80);
+  for (const [key, code] of [
+    ["ArrowUp", 38], ["ArrowDown", 40], ["ArrowLeft", 37],
+  ]) {
+    await page.pressKey(key, key, code);
+    await tick(60);
+  }
+  let state = await page.state();
+  assert.equal(state.selection.blockId, state.blocks[2].id);
+  assert.equal(state.selection.anchor, 8);
+  assert.equal(
+    await page.evaluate(`document.querySelector(".ne-block.ne-code")?.classList.contains("md-focus")`),
+    true,
+  );
+  for (let i = 0; i < 5; i += 1) {
+    await page.pressKey("ArrowRight", "ArrowRight", 39);
+    await tick(60);
+  }
+  state = await page.state();
+  assert.equal(state.selection.blockId, state.blocks[2].id);
+  assert.equal(state.selection.anchor, 11);
+});
+
+scenario("enter after a block keeps adjacent code blocks", async (page) => {
+  await page.setMarkdown("# 你好\n```\n```");
+  await page.setSelection(0, 4);
+  await page.pressKey("Enter", "Enter", 13);
+  let current = await page.invariant("heading enter before code");
+  assert.equal(current.markdown, "# 你好\n\n```\n```");
+  assert.deepEqual(current.blocks.map((block) => block.type), [
+    "heading", "paragraph", "code",
+  ]);
+
+  await page.setMarkdown("# a\nafter");
+  await page.setSelection(0, 3);
+  await page.pressKey("Enter", "Enter", 13);
+  current = await page.invariant("heading enter before paragraph");
+  assert.equal(current.markdown, "# a\n\nafter");
+
+  await page.setMarkdown("- a\n- b");
+  await page.setSelection(0, 3);
+  await page.pressKey("Enter", "Enter", 13);
+  current = await page.invariant("list enter before next item");
+  assert.equal(current.markdown, "- a\n- \n- b");
+});
+
+scenario("enter on empty last code line exits the code block", async (page) => {
+  await page.setMarkdown("```js\n```");
+  await page.setSelection(0, 6);
+  await tick(120);
+  const before = await page.evaluate(`(() => {
+    const block = document.querySelector(".ne-block.ne-code");
+    const line = block.querySelector(".cm-line");
+    const caret = block.querySelector(".ne-code-caret");
+    const lineRect = line.getBoundingClientRect();
+    const caretRect = caret?.getBoundingClientRect();
+    const fontSize = Number.parseFloat(getComputedStyle(line).fontSize);
+    return {
+      blockHeight: block.getBoundingClientRect().height,
+      lineHeight: lineRect.height,
+      lineTop: lineRect.top,
+      fontSize,
+      caretVisible: Boolean(caret?.classList.contains("ne-code-caret-visible")),
+      caretHeight: caretRect?.height ?? 0,
+      caretTop: caretRect?.top ?? 0,
+    };
+  })()`);
+  assert.equal(before.caretVisible, true);
+  const expectedHeight = Math.min(before.lineHeight, before.fontSize * 1.25);
+  assert.ok(Math.abs(before.caretHeight - expectedHeight) < 0.6);
+  assert.ok(
+    Math.abs(before.caretTop - (before.lineTop + (before.lineHeight - before.caretHeight) / 2)) < 0.6,
+  );
+  await page.pressKey("Enter", "Enter", 13);
+  let current = await page.invariant("empty code exit");
+  assert.equal(current.markdown, "```js\n```\n");
+  assert.deepEqual(current.blocks.map((block) => block.type), ["code", "paragraph"]);
+  assert.equal(current.selection.blockId, current.blocks[1].id);
+  assert.equal(current.selection.anchor, 0);
+  await tick(80);
+  const afterHeight = await page.evaluate(
+    `document.querySelector(".ne-block.ne-code").getBoundingClientRect().height`,
+  );
+  assert.ok(
+    Math.abs(afterHeight - before.blockHeight) < 0.6,
+    `code block height changed: ${before.blockHeight} -> ${afterHeight}`,
+  );
+});
+
+scenario("theme image rules cannot inflate code line height", async (page) => {
+  const markdown = "```c\n#include <stdio.h>\nint main()\n{\n}\n```";
+  await page.evaluate(`(() => {
+    const style = document.createElement("style");
+    style.id = "probe-theme-img";
+    style.textContent = "img { display: block; margin: 1.6rem auto; max-width: 100%; }";
+    document.head.append(style);
+    const write = document.querySelector("#write");
+    write.style.fontSize = "20px";
+    return true;
+  })()`);
+  await page.setMarkdown(markdown);
+  await page.evaluate(`window.__kulangsu.editor.setShowLineNumbers(true)`);
+  await page.setSelection(0, markdown.indexOf("stdio"));
+  await tick(80);
+  const metrics = await page.evaluate(`(() => {
+    const block = document.querySelector(".ne-block.ne-code");
+    const line = block.querySelector(".cm-line");
+    const number = block.querySelector(".CodeMirror-linenumber");
+    const buffer = block.querySelector(".cm-widgetBuffer");
+    return {
+      lineHeight: line?.getBoundingClientRect().height ?? 0,
+      lineTop: line?.getBoundingClientRect().top ?? 0,
+      numberHeight: number?.getBoundingClientRect().height ?? 0,
+      numberTop: number?.getBoundingClientRect().top ?? 0,
+      bufferMargin: buffer ? getComputedStyle(buffer).margin : "",
+      codeFontSize: getComputedStyle(block).fontSize,
+    };
+  })()`);
+  await page.evaluate(`(() => {
+    document.querySelector("#probe-theme-img")?.remove();
+    document.querySelector("#write").style.fontSize = "";
+    window.__kulangsu.editor.setShowLineNumbers(false);
+    return true;
+  })()`);
+  assert.ok(metrics.lineHeight < 35, `line height too tall: ${metrics.lineHeight}`);
+  assert.ok(
+    Math.abs(metrics.lineHeight - metrics.numberHeight) < 0.5,
+    `line and number heights differ: ${JSON.stringify(metrics)}`,
+  );
+  assert.ok(
+    Math.abs(metrics.lineTop - metrics.numberTop) < 0.5,
+    `line and number tops differ: ${JSON.stringify(metrics)}`,
+  );
+  assert.equal(metrics.bufferMargin, "0px");
+  assert.equal(metrics.codeFontSize, "18px");
+});
+
+scenario("backspace out of a pending fence header restores a paragraph", async (page) => {
+  await page.setMarkdown("");
+  await page.evaluate(`window.__kulangsu.editor.focus()`);
+  await tick();
+  for (const char of "```") await page.typeChar(char);
+  let current = await page.state();
+  assert.equal(current.markdown, "```");
+  assert.equal(current.blocks[0].type, "code");
+  await page.pressKey("Backspace", "Backspace", 8);
+  await tick(80);
+  current = await page.invariant("first fence backspace");
+  assert.equal(current.markdown, "``");
+  assert.equal(current.blocks[0].type, "paragraph");
+  assert.equal(
+    await page.evaluate(`document.querySelector(".ne-block.ne-code") === null`),
+    true,
+  );
+  await page.pressKey("Backspace", "Backspace", 8);
+  await tick(80);
+  current = await page.invariant("second fence backspace");
+  assert.equal(current.markdown, "`");
+  assert.equal(current.blocks[0].type, "paragraph");
+  await page.pressKey("Backspace", "Backspace", 8);
+  await tick(80);
+  current = await page.invariant("third fence backspace");
+  assert.equal(current.markdown, "");
+  assert.equal(current.blocks[0].type, "paragraph");
+});
+
+scenario("editor destroy restores host root attributes", async (page) => {
+  const result = await page.evaluate(`(() => {
+    const host = document.createElement("div");
+    host.id = "previous-id";
+    host.setAttribute("contenteditable", "false");
+    host.setAttribute("data-focus-scope", "paragraph");
+    host.className = "editor-mount extra-class";
+    document.body.append(host);
+    const editor = window.__kulangsu.createEditor({
+      root: host,
+      initialMarkdown: "# hi",
+    });
+    const during = {
+      id: host.id,
+      contenteditable: host.getAttribute("contenteditable"),
+      classes: host.className,
+      spellcheck: host.getAttribute("spellcheck"),
+    };
+    editor.destroy();
+    const after = {
+      id: host.getAttribute("id"),
+      contenteditable: host.getAttribute("contenteditable"),
+      focusScope: host.getAttribute("data-focus-scope"),
+      classes: host.className,
+      spellcheck: host.getAttribute("spellcheck"),
+      children: host.childElementCount,
+    };
+    host.remove();
+    return { during, after };
+  })()`);
+  assert.equal(result.during.id, "write");
+  assert.equal(result.during.contenteditable, "true");
+  assert.equal(result.during.classes.includes("ne-editor"), true);
+  assert.equal(result.after.id, "previous-id");
+  assert.equal(result.after.contenteditable, "false");
+  assert.equal(result.after.focusScope, "paragraph");
+  assert.equal(result.after.classes.trim(), "editor-mount extra-class");
+  assert.equal(result.after.spellcheck, null);
+  assert.equal(result.after.children, 0);
 });
 
 

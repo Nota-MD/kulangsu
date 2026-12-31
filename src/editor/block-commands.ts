@@ -24,12 +24,13 @@ export interface CommandOutcome {
   doc: DocumentModel;
   selection: SourceSelection;
 }
-function replaceBlock(
-  doc: DocumentModel,
-  index: number,
-  blocks: BlockNode[],
-): void {
+function replaceBlock(doc: DocumentModel, index: number, blocks: BlockNode[]): void {
   doc.blocks.splice(index, 1, ...blocks);
+}
+function insertAfterBlock(doc: DocumentModel, index: number, block: BlockNode): void {
+  const next = doc.blocks[index + 1];
+  if (next && next.type === "blank") doc.blocks.splice(index + 1, 1, block);
+  else doc.blocks.splice(index + 1, 0, block);
 }
 function blockStartOffsets(doc: DocumentModel): number[] {
   const starts: number[] = [];
@@ -242,7 +243,7 @@ export function splitBlockOnEnter(
     const second = makeBlock("listItem", `${prefix}${after}`, {
       ...block.attrs,
     });
-    replaceBlock(next, index + 1, [second]);
+    insertAfterBlock(next, index, second);
     return {
       doc: next,
       selection: {
@@ -276,7 +277,7 @@ export function splitBlockOnEnter(
       secondSource,
       containerPrefix ? { ...block.attrs } : {},
     );
-    replaceBlock(next, index + 1, [second]);
+    insertAfterBlock(next, index, second);
     return {
       doc: next,
       selection: {
@@ -325,7 +326,7 @@ export function splitBlockOnEnter(
       ...block.attrs,
       depth: marker?.depth ?? 1,
     });
-    replaceBlock(next, index + 1, [second]);
+    insertAfterBlock(next, index, second);
     return {
       doc: next,
       selection: {
@@ -350,7 +351,7 @@ export function splitBlockOnEnter(
       };
     }
     const second = makeBlock("paragraph", "");
-    replaceBlock(next, index + 1, [second]);
+    insertAfterBlock(next, index, second);
     return {
       doc: next,
       selection: { blockId: second.id, anchor: 0, head: 0 },

@@ -403,7 +403,7 @@ async function main() {
       const current = await invariant("mermaid webkit invariant");
       assert.equal(current.blocks[0].type, "code");
     }],
-    ...createExtraScenarios({ execute, executeAsync, setMarkdown, setSelection, invariant, tick }),
+    ...createExtraScenarios({ execute, executeAsync, setMarkdown, setSelection, invariant, tick, press, typeText }),
   ];
 
   try {
